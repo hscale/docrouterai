@@ -104,6 +104,9 @@ func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 	doc.AssignedDepartment = department
 	p.updateWorkflowNode(doc, "docroute.autoRoute", "completed", doc.ProcessingSteps[2].Duration)
 
+	// Persist after route so frontend can show progress during slow summarize step
+	p.store.UpdateDocument(ctx, doc)
+
 	// Step 4: Summarization
 	p.updateWorkflowNode(doc, "docroute.summarize", "running", "")
 	summary, err := p.stepSummarize(ctx, doc)
