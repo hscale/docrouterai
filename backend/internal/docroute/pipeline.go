@@ -21,6 +21,14 @@ type Pipeline struct {
 	memorix *memorix.Client // nil = Memorix disabled
 }
 
+// workflowStepMap maps pipeline step names to DuraDX workflow node types.
+var workflowStepMap = map[string]string{
+	"ocr":       "docroute.ocrExtract",
+	"classify":  "docroute.classify",
+	"route":     "docroute.autoRoute",
+	"summarize": "docroute.summarize",
+}
+
 // NewPipeline creates a new document processing pipeline.
 func NewPipeline(client *dashscope.Client, store *Store) *Pipeline {
 	return &Pipeline{client: client, store: store}
@@ -33,6 +41,7 @@ func (p *Pipeline) SetMemorix(m *memorix.Client) {
 
 // Process runs the full AI pipeline on a document: OCR → Classify → Route → Summarize.
 // DB writes are batched: once at start, once after OCR+classify, once at completion.
+// It also tracks workflow execution via DuraDX workflow definitions.
 func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 	doc.Status = "processing"
 	doc.ProcessingSteps = []ProcessingStep{
@@ -41,19 +50,28 @@ func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 		{Name: "route", Status: "pending"},
 		{Name: "summarize", Status: "pending"},
 	}
+
+	// Try to find a matching DuraDX workflow definition to track against
+	p.initWorkflowExecution(ctx, doc)
+
 	p.store.UpdateDocument(ctx, doc)
 
 	// Step 1: OCR / Text Extraction
+	p.updateWorkflowNode(doc, "docroute.ocrExtract", "running", "")
 	text, err := p.stepOCR(ctx, doc)
 	if err != nil {
+		p.updateWorkflowNode(doc, "docroute.ocrExtract", "failed", "")
 		return p.failPipeline(ctx, doc, 0, "OCR failed", err)
 	}
 	doc.ExtractedText = text
 	p.completeStep(doc, 0, fmt.Sprintf("Extracted %d characters", len(text)))
+	p.updateWorkflowNode(doc, "docroute.ocrExtract", "completed", doc.ProcessingSteps[0].Duration)
 
 	// Step 2: Classification
+	p.updateWorkflowNode(doc, "docroute.classify", "running", "")
 	classification, err := p.stepClassify(ctx, doc)
 	if err != nil {
+		p.updateWorkflowNode(doc, "docroute.classify", "failed", "")
 		return p.failPipeline(ctx, doc, 1, "Classification failed", err)
 	}
 	doc.DocumentType = classification.Type
@@ -61,11 +79,21 @@ func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 	doc.AIConfidence = float32(classification.Confidence)
 	p.completeStep(doc, 1, fmt.Sprintf("Type: %s, Security: %s, Confidence: %.0f%%",
 		classification.Type, classification.SecurityLevel, classification.Confidence*100))
+	p.updateWorkflowNode(doc, "docroute.classify", "completed", doc.ProcessingSteps[1].Duration)
+
+	// After classify, try to find a more specific workflow for this doc type
+	if specific, err := p.store.FindMatchingWorkflow(ctx, doc.WorkspaceID, doc.DocumentType); err == nil && specific != nil {
+		if doc.WorkflowExec != nil && specific["id"].(string) != doc.WorkflowExec.WorkflowID {
+			doc.WorkflowExec.WorkflowID = specific["id"].(string)
+			doc.WorkflowExec.WorkflowName = specific["name"].(string)
+		}
+	}
 
 	// Persist after OCR+classify so the frontend can show partial results
 	p.store.UpdateDocument(ctx, doc)
 
 	// Step 3: Routing
+	p.updateWorkflowNode(doc, "docroute.autoRoute", "running", "")
 	department, err := p.stepRoute(ctx, doc)
 	if err != nil {
 		department = "Văn phòng UBND"
@@ -74,31 +102,44 @@ func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 		p.completeStep(doc, 2, "Routed to: "+department)
 	}
 	doc.AssignedDepartment = department
+	p.updateWorkflowNode(doc, "docroute.autoRoute", "completed", doc.ProcessingSteps[2].Duration)
 
 	// Step 4: Summarization
+	p.updateWorkflowNode(doc, "docroute.summarize", "running", "")
 	summary, err := p.stepSummarize(ctx, doc)
 	if err != nil {
 		p.failStep(doc, 3, err)
+		p.updateWorkflowNode(doc, "docroute.summarize", "failed", "")
 		log.Printf("DocRoute: summarization failed for %s: %v", doc.ID, err)
 	} else {
 		doc.AISummary = summary
 		p.completeStep(doc, 3, "Summary generated")
+		p.updateWorkflowNode(doc, "docroute.summarize", "completed", doc.ProcessingSteps[3].Duration)
 	}
 
-	now := time.Now().UTC()
-	doc.CompletedAt = &now
-	doc.Status = "completed"
-	p.store.UpdateDocument(ctx, doc)
-
-	// Store in Memorix for institutional memory (non-blocking)
+	// Step 5: Store in Memorix for institutional memory
+	p.updateWorkflowNode(doc, "docroute.memorixStore", "running", "")
 	if p.memorix != nil {
-		go func() {
-			bgCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			if err := p.memorix.StoreDocumentMemory(bgCtx, doc.ID, doc.DocumentType, doc.AssignedDepartment, doc.AISummary, doc.ExtractedText); err != nil {
-				log.Printf("DocRoute: memorix store failed for %s: %v", doc.ID, err)
+		if err := p.memorix.StoreDocumentMemory(ctx, doc.ID, doc.DocumentType, doc.AssignedDepartment, doc.AISummary, doc.ExtractedText); err != nil {
+			log.Printf("DocRoute: memorix store failed for %s: %v", doc.ID, err)
+			p.updateWorkflowNode(doc, "docroute.memorixStore", "failed", "")
+		} else {
+			p.updateWorkflowNode(doc, "docroute.memorixStore", "completed", "")
+		}
+	} else {
+		p.updateWorkflowNode(doc, "docroute.memorixStore", "skipped", "")
+	}
+
+	// Mark workflow as completed
+	if doc.WorkflowExec != nil {
+		doc.WorkflowExec.Status = "completed"
+		doc.WorkflowExec.CurrentNode = ""
+		// Mark any remaining pending nodes (like notify) as skipped
+		for i, n := range doc.WorkflowExec.Nodes {
+			if n.Status == "pending" {
+				doc.WorkflowExec.Nodes[i].Status = "skipped"
 			}
-		}()
+		}
 	}
 
 	log.Printf("DocRoute: processed document %s → type=%s dept=%s confidence=%.0f%%",
@@ -339,4 +380,124 @@ func truncateText(s string, maxLen int) string {
 		return s
 	}
 	return s[:maxLen] + "..."
+}
+
+// --- Workflow tracking helpers ---
+
+// initWorkflowExecution tries to load a matching DuraDX workflow definition
+// and builds a WorkflowExecution for tracking node-level status.
+func (p *Pipeline) initWorkflowExecution(ctx context.Context, doc *DocumentProcessing) {
+	// Default workflow with the 4 core pipeline steps
+	doc.WorkflowExec = &WorkflowExecution{
+		WorkflowName: "DocRoute AI Pipeline",
+		Status:       "running",
+		Nodes: []WorkflowNode{
+			{ID: "trigger-1", Type: "docroute.documentUploaded", Label: "Nhận tài liệu", Status: "completed",
+				Position: struct{ X float64 `json:"x"`; Y float64 `json:"y"` }{X: 50, Y: 200}},
+			{ID: "ocr-1", Type: "docroute.ocrExtract", Label: "Qwen OCR", Status: "pending",
+				Position: struct{ X float64 `json:"x"`; Y float64 `json:"y"` }{X: 250, Y: 200}},
+			{ID: "classify-1", Type: "docroute.classify", Label: "Phân loại AI", Status: "pending",
+				Position: struct{ X float64 `json:"x"`; Y float64 `json:"y"` }{X: 450, Y: 200}},
+			{ID: "route-1", Type: "docroute.autoRoute", Label: "Định tuyến", Status: "pending",
+				Position: struct{ X float64 `json:"x"`; Y float64 `json:"y"` }{X: 650, Y: 200}},
+			{ID: "summarize-1", Type: "docroute.summarize", Label: "Tóm tắt AI", Status: "pending",
+				Position: struct{ X float64 `json:"x"`; Y float64 `json:"y"` }{X: 850, Y: 200}},
+			{ID: "store-1", Type: "docroute.memorixStore", Label: "Lưu Memorix", Status: "pending",
+				Position: struct{ X float64 `json:"x"`; Y float64 `json:"y"` }{X: 1050, Y: 200}},
+		},
+		Edges: []WorkflowEdge{
+			{ID: "e1", Source: "trigger-1", Target: "ocr-1"},
+			{ID: "e2", Source: "ocr-1", Target: "classify-1"},
+			{ID: "e3", Source: "classify-1", Target: "route-1"},
+			{ID: "e4", Source: "route-1", Target: "summarize-1"},
+			{ID: "e5", Source: "summarize-1", Target: "store-1"},
+		},
+		CurrentNode: "ocr-1",
+	}
+
+	// Try to load a richer workflow from the DB
+	wf, err := p.store.FindMatchingWorkflow(ctx, doc.WorkspaceID, "")
+	if err == nil && wf != nil {
+		doc.WorkflowExec.WorkflowID = wf["id"].(string)
+		doc.WorkflowExec.WorkflowName = wf["name"].(string)
+
+		// Parse nodes and edges from the definition if available
+		if defn, ok := wf["definition"].(map[string]any); ok {
+			if nodesRaw, ok := defn["nodes"].([]any); ok && len(nodesRaw) > 0 {
+				var nodes []WorkflowNode
+				for _, n := range nodesRaw {
+					nm, ok := n.(map[string]any)
+					if !ok {
+						continue
+					}
+					node := WorkflowNode{
+						ID:     getString(nm, "id"),
+						Type:   getString(nm, "type"),
+						Status: "pending",
+					}
+					if data, ok := nm["data"].(map[string]any); ok {
+						node.Label = getString(data, "label")
+					}
+					if pos, ok := nm["position"].(map[string]any); ok {
+						if x, ok := pos["x"].(float64); ok {
+							node.Position.X = x
+						}
+						if y, ok := pos["y"].(float64); ok {
+							node.Position.Y = y
+						}
+					}
+					nodes = append(nodes, node)
+				}
+				if len(nodes) > 0 {
+					// Mark trigger as completed
+					nodes[0].Status = "completed"
+					doc.WorkflowExec.Nodes = nodes
+					if len(nodes) > 1 {
+						doc.WorkflowExec.CurrentNode = nodes[1].ID
+					}
+				}
+			}
+			if edgesRaw, ok := defn["edges"].([]any); ok {
+				var edges []WorkflowEdge
+				for _, e := range edgesRaw {
+					em, ok := e.(map[string]any)
+					if !ok {
+						continue
+					}
+					edges = append(edges, WorkflowEdge{
+						ID:     getString(em, "id"),
+						Source: getString(em, "source"),
+						Target: getString(em, "target"),
+					})
+				}
+				doc.WorkflowExec.Edges = edges
+			}
+		}
+	}
+}
+
+// updateWorkflowNode updates a specific node's status in the workflow execution.
+func (p *Pipeline) updateWorkflowNode(doc *DocumentProcessing, nodeType, status, duration string) {
+	if doc.WorkflowExec == nil {
+		return
+	}
+	for i, n := range doc.WorkflowExec.Nodes {
+		if n.Type == nodeType {
+			doc.WorkflowExec.Nodes[i].Status = status
+			doc.WorkflowExec.Nodes[i].Duration = duration
+			// Advance current node pointer
+			if status == "completed" && i+1 < len(doc.WorkflowExec.Nodes) {
+				doc.WorkflowExec.CurrentNode = doc.WorkflowExec.Nodes[i+1].ID
+				doc.WorkflowExec.Nodes[i+1].Status = "running"
+			}
+			break
+		}
+	}
+}
+
+func getString(m map[string]any, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
 }

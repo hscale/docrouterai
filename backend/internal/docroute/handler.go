@@ -50,6 +50,10 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/docroute/routing-rules", h.handleRoutingRules)
 	r.Post("/docroute/documents/{id}/correct", h.handleCorrection)
 	r.Get("/docroute/documents/{id}/similar", h.handleSimilar)
+	// New: stats, memorix graph, workflows
+	r.Get("/docroute/stats", h.handleStats)
+	r.Get("/docroute/memorix-graph", h.handleMemorixGraph)
+	r.Get("/docroute/workflows", h.handleWorkflows)
 }
 
 // handleUpload accepts a file upload and starts AI processing.
@@ -266,6 +270,175 @@ func (h *Handler) handleCorrection(w http.ResponseWriter, r *http.Request) {
 		"correction_stored": true,
 		"original_type":     originalType,
 		"corrected_type":    doc.DocumentType,
+	})
+}
+
+// handleStats returns aggregate statistics for the dashboard.
+func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
+	wsID := auth.WorkspaceIDFromCtx(r.Context())
+	if wsID == "" {
+		http.Error(w, `{"error":"workspace context required"}`, http.StatusUnauthorized)
+		return
+	}
+
+	stats, err := h.store.GetDashboardStats(r.Context(), wsID)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		return
+	}
+
+	// Add Memorix memory count if available
+	if h.memorix != nil {
+		resp, err := h.memorix.Search(r.Context(), "document", 100, nil)
+		if err == nil {
+			stats.MemorixMemories = resp.Total
+		}
+		corrResp, err := h.memorix.Search(r.Context(), "correction", 100, []string{"correction"})
+		if err == nil {
+			stats.TotalCorrections = corrResp.Total
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(stats)
+}
+
+// handleMemorixGraph returns knowledge graph data from Memorix for visualization.
+func (h *Handler) handleMemorixGraph(w http.ResponseWriter, r *http.Request) {
+	graph := &MemorixGraph{
+		Nodes: []MemorixGraphNode{},
+		Edges: []MemorixGraphEdge{},
+	}
+
+	if h.memorix == nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(graph)
+		return
+	}
+
+	// Department nodes (fixed)
+	departments := map[string]string{
+		"land_use_request":    "Phòng TN&MT",
+		"citizen_complaint":   "Thanh tra",
+		"business_license":    "Phòng ĐKKD",
+		"construction_permit": "Phòng Xây dựng",
+		"tax_inquiry":         "Chi cục Thuế",
+		"legal_petition":      "Phòng Tư pháp",
+		"general_inquiry":     "VP UBND",
+	}
+	deptColors := map[string]string{
+		"Phòng TN&MT": "#22c55e", "Thanh tra": "#ef4444", "Phòng ĐKKD": "#3b82f6",
+		"Phòng Xây dựng": "#f59e0b", "Chi cục Thuế": "#8b5cf6", "Phòng Tư pháp": "#ec4899",
+		"VP UBND": "#6366f1",
+	}
+
+	for _, dept := range departments {
+		graph.Nodes = append(graph.Nodes, MemorixGraphNode{
+			ID: "dept:" + dept, Label: dept, Type: "department",
+			Color: deptColors[dept], Size: 30,
+		})
+	}
+
+	// Doc type nodes
+	typeColors := map[string]string{
+		"land_use_request": "#22c55e", "citizen_complaint": "#ef4444",
+		"business_license": "#3b82f6", "construction_permit": "#f59e0b",
+		"tax_inquiry": "#8b5cf6", "legal_petition": "#ec4899", "general_inquiry": "#6366f1",
+	}
+	typeLabels := map[string]string{
+		"land_use_request": "Đất đai", "citizen_complaint": "Khiếu nại",
+		"business_license": "Giấy phép KD", "construction_permit": "Xây dựng",
+		"tax_inquiry": "Thuế", "legal_petition": "Kiến nghị", "general_inquiry": "Hồ sơ chung",
+	}
+
+	for docType, label := range typeLabels {
+		graph.Nodes = append(graph.Nodes, MemorixGraphNode{
+			ID: "type:" + docType, Label: label, Type: "doc_type",
+			Color: typeColors[docType], Size: 24,
+		})
+		// Connect type to department
+		if dept, ok := departments[docType]; ok {
+			graph.Edges = append(graph.Edges, MemorixGraphEdge{
+				Source: "type:" + docType, Target: "dept:" + dept,
+				Label: "routed_to", Weight: 1.0,
+			})
+		}
+	}
+
+	// Document memories from Memorix
+	docResp, err := h.memorix.Search(r.Context(), "government document Vietnamese", 50, []string{"document"})
+	if err == nil {
+		graph.Stats.TotalDocuments = docResp.Total
+		for _, mem := range docResp.Results {
+			nodeID := "mem:" + mem.MemoryID
+			graph.Nodes = append(graph.Nodes, MemorixGraphNode{
+				ID: nodeID, Label: mem.Title, Type: "document",
+				Size: 16, Metadata: map[string]any{
+					"score": mem.Score, "created_at": mem.CreatedAt,
+				},
+			})
+			// Connect to doc type
+			for _, tag := range mem.Tags {
+				if _, ok := typeLabels[tag]; ok {
+					graph.Edges = append(graph.Edges, MemorixGraphEdge{
+						Source: nodeID, Target: "type:" + tag,
+						Label: "classified_as", Weight: mem.Score,
+					})
+				}
+			}
+			graph.Stats.TotalMemories++
+		}
+	}
+
+	// Correction memories
+	corrResp, err := h.memorix.Search(r.Context(), "correction classification", 20, []string{"correction"})
+	if err == nil {
+		for _, mem := range corrResp.Results {
+			nodeID := "corr:" + mem.MemoryID
+			graph.Nodes = append(graph.Nodes, MemorixGraphNode{
+				ID: nodeID, Label: mem.Title, Type: "correction",
+				Color: "#f59e0b", Size: 18,
+			})
+			// Connect to relevant doc type
+			for _, tag := range mem.Tags {
+				if _, ok := typeLabels[tag]; ok {
+					graph.Edges = append(graph.Edges, MemorixGraphEdge{
+						Source: nodeID, Target: "type:" + tag,
+						Label: "corrected_to", Weight: mem.Confidence,
+					})
+				}
+			}
+			graph.Stats.TotalCorrections++
+		}
+	}
+
+	graph.Stats.Clusters = len(departments)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(graph)
+}
+
+// handleWorkflows returns active workflow definitions.
+func (h *Handler) handleWorkflows(w http.ResponseWriter, r *http.Request) {
+	wsID := auth.WorkspaceIDFromCtx(r.Context())
+	if wsID == "" {
+		http.Error(w, `{"error":"workspace context required"}`, http.StatusUnauthorized)
+		return
+	}
+
+	defs, err := h.store.GetWorkflowDefinitions(r.Context(), wsID)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		return
+	}
+	if defs == nil {
+		defs = []map[string]any{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"workflows": defs,
+		"total":     len(defs),
 	})
 }
 

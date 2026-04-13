@@ -62,6 +62,7 @@ func (m *Migrator) RunCoreMigrations(ctx context.Context) error {
 		"migrations/023_platform_admin.sql",
 		"migrations/024_docroute.sql",
 		"migrations/025_docroute_workflows.sql",
+		"migrations/026_docroute_workflow_tracking.sql",
 	}
 
 	for _, file := range files {

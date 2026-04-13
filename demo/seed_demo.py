@@ -31,9 +31,23 @@ DEMO_USERS = [
 ]
 
 SAMPLE_DOCS = [
+    # Original 3
     "demo/samples/land_use_complaint.txt",
     "demo/samples/business_license.txt",
     "demo/samples/citizen_inquiry.txt",
+    # Expanded: all 7 types covered
+    "demo/samples/construction_permit_01.txt",
+    "demo/samples/construction_permit_02.txt",
+    "demo/samples/tax_inquiry_01.txt",
+    "demo/samples/tax_inquiry_02.txt",
+    "demo/samples/legal_petition_01.txt",
+    "demo/samples/legal_petition_02.txt",
+    "demo/samples/citizen_complaint_02.txt",
+    "demo/samples/citizen_complaint_03_secret.txt",
+    "demo/samples/land_use_request_02.txt",
+    "demo/samples/land_use_complaint_02.txt",
+    "demo/samples/business_license_02.txt",
+    "demo/samples/general_inquiry_02.txt",
 ]
 
 
@@ -107,14 +121,17 @@ def signup(email: str, password: str, name: str) -> str:
 
 def upload_document(filepath: str, token: str) -> dict:
     """Upload a document to DocRoute."""
-    # Convert .txt to a fake PDF-like upload for demo purposes
-    filename = os.path.basename(filepath).replace(".txt", ".pdf")
+    filename = os.path.basename(filepath)
+    ext = os.path.splitext(filename)[1].lower()
+    mime_types = {".txt": "text/plain", ".pdf": "application/pdf", ".jpg": "image/jpeg", ".png": "image/png"}
+    mime = mime_types.get(ext, "application/octet-stream")
+
     with open(filepath, "rb") as f:
         content = f.read()
 
     resp = requests.post(
         f"{API_URL}/docroute/upload",
-        files={"file": (filename, content, "application/pdf")},
+        files={"file": (filename, content, mime)},
         headers={"Authorization": f"Bearer {token}"},
     )
     if resp.status_code == 201:
