@@ -1,0 +1,305 @@
+{
+  "name": "docroute",
+  "version": "1.0.0",
+  "description": "AI-powered document classification, routing & tracking for government agencies",
+  "icon": "IconRouter",
+  "objects": [
+    {
+      "nameSingular": "governmentDocument",
+      "namePlural": "governmentDocuments",
+      "labelSingular": "Government Document",
+      "labelPlural": "Government Documents",
+      "description": "Administrative document processed by AI pipeline",
+      "icon": "IconFileText",
+      "isSearchable": true,
+      "fields": [
+        {"name": "title", "label": "Title", "type": "TEXT", "isNullable": false, "isUnique": false, "isSystem": false},
+        {"name": "referenceNumber", "label": "Reference Number", "type": "TEXT", "isNullable": true, "isUnique": true, "isSystem": false},
+        {"name": "documentType", "label": "Document Type", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["CITIZEN_COMPLAINT", "LAND_USE_REQUEST", "BUSINESS_LICENSE", "CONSTRUCTION_PERMIT", "TAX_INQUIRY", "LEGAL_PETITION", "GENERAL_INQUIRY"]}},
+        {"name": "securityLevel", "label": "Security Level", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"]}},
+        {"name": "status", "label": "Status", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["PENDING", "PROCESSING", "CLASSIFIED", "ROUTED", "UNDER_REVIEW", "CONSULTATION", "APPROVED", "RESPONDED", "ARCHIVED"]}},
+        {"name": "aiConfidence", "label": "AI Confidence", "type": "PERCENT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "aiSummary", "label": "AI Summary", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "extractedText", "label": "Extracted Text", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "senderName", "label": "Sender Name", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "senderIdNumber", "label": "Sender ID", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "senderAddress", "label": "Sender Address", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "senderPhone", "label": "Sender Phone", "type": "PHONE", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "departmentId", "label": "Assigned Department", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "assignedOfficerId", "label": "Assigned Officer", "type": "UUID", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "deadline", "label": "Deadline", "type": "DATE_TIME", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "priority", "label": "Priority", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["LOW", "NORMAL", "HIGH", "URGENT"]}},
+        {"name": "fileUrl", "label": "Original File", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "responseText", "label": "Response", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "respondedAt", "label": "Responded At", "type": "DATE_TIME", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "processingSteps", "label": "Processing Steps", "type": "JSON", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "correctionCount", "label": "Corrections", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "similarCaseCount", "label": "Similar Cases", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    },
+    {
+      "nameSingular": "department",
+      "namePlural": "departments",
+      "labelSingular": "Department",
+      "labelPlural": "Departments",
+      "description": "Government department or agency",
+      "icon": "IconBuilding",
+      "isSearchable": true,
+      "fields": [
+        {"name": "name", "label": "Department Name", "type": "TEXT", "isNullable": false, "isUnique": true, "isSystem": false},
+        {"name": "code", "label": "Code", "type": "TEXT", "isNullable": true, "isUnique": true, "isSystem": false},
+        {"name": "description", "label": "Description", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "headOfficer", "label": "Head Officer", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "contactEmail", "label": "Contact Email", "type": "EMAIL", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "contactPhone", "label": "Contact Phone", "type": "PHONE", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "securityClearance", "label": "Max Security Clearance", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"]}},
+        {"name": "documentCount", "label": "Document Count", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "pendingCount", "label": "Pending Documents", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "isActive", "label": "Active", "type": "BOOLEAN", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    },
+    {
+      "nameSingular": "officerCorrection",
+      "namePlural": "officerCorrections",
+      "labelSingular": "Officer Correction",
+      "labelPlural": "Officer Corrections",
+      "description": "Classification corrections made by officers — feeds into AI learning",
+      "icon": "IconEdit",
+      "isSearchable": true,
+      "fields": [
+        {"name": "documentId", "label": "Document", "type": "RELATION", "isNullable": false, "isUnique": false, "isSystem": false},
+        {"name": "originalType", "label": "Original Type", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["CITIZEN_COMPLAINT", "LAND_USE_REQUEST", "BUSINESS_LICENSE", "CONSTRUCTION_PERMIT", "TAX_INQUIRY", "LEGAL_PETITION", "GENERAL_INQUIRY"]}},
+        {"name": "correctedType", "label": "Corrected Type", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["CITIZEN_COMPLAINT", "LAND_USE_REQUEST", "BUSINESS_LICENSE", "CONSTRUCTION_PERMIT", "TAX_INQUIRY", "LEGAL_PETITION", "GENERAL_INQUIRY"]}},
+        {"name": "originalSecurity", "label": "Original Security", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"]}},
+        {"name": "correctedSecurity", "label": "Corrected Security", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"]}},
+        {"name": "reason", "label": "Reason", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "officerName", "label": "Officer", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "learnedByAI", "label": "Learned by AI", "type": "BOOLEAN", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    },
+    {
+      "nameSingular": "documentRoutingRule",
+      "namePlural": "documentRoutingRules",
+      "labelSingular": "Routing Rule",
+      "labelPlural": "Routing Rules",
+      "description": "Rules that map document types to target departments",
+      "icon": "IconArrowsExchange",
+      "isSearchable": false,
+      "fields": [
+        {"name": "documentType", "label": "Document Type", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["CITIZEN_COMPLAINT", "LAND_USE_REQUEST", "BUSINESS_LICENSE", "CONSTRUCTION_PERMIT", "TAX_INQUIRY", "LEGAL_PETITION", "GENERAL_INQUIRY"]}},
+        {"name": "targetDepartmentId", "label": "Target Department", "type": "RELATION", "isNullable": false, "isUnique": false, "isSystem": false},
+        {"name": "securityLevel", "label": "Min Security Level", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"]}},
+        {"name": "priority", "label": "Priority", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "requiresApproval", "label": "Requires Approval", "type": "BOOLEAN", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "approverRole", "label": "Approver Role", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["MEMBER", "EDITOR", "ADMIN"]}},
+        {"name": "isActive", "label": "Active", "type": "BOOLEAN", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "type": "MANY_TO_ONE",
+      "sourceObject": "governmentDocument",
+      "sourceField": "departmentId",
+      "targetObject": "department"
+    },
+    {
+      "type": "MANY_TO_ONE",
+      "sourceObject": "officerCorrection",
+      "sourceField": "documentId",
+      "targetObject": "governmentDocument"
+    },
+    {
+      "type": "MANY_TO_ONE",
+      "sourceObject": "documentRoutingRule",
+      "sourceField": "targetDepartmentId",
+      "targetObject": "department"
+    }
+  ],
+  "triggers": [
+    {
+      "type": "docroute.documentUploaded",
+      "label": "Document Uploaded",
+      "description": "Fires when a new document is uploaded for AI processing",
+      "icon": "M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12",
+      "category": "trigger",
+      "color": "blue",
+      "colorHex": "#3b82f6",
+      "configSchema": {
+        "properties": {
+          "fileType": {"type": "string", "title": "File Type Filter", "enum": ["all", "pdf", "image"]},
+          "securityLevel": {"type": "string", "title": "Min Security Level", "enum": ["unclassified", "confidential", "secret", "top_secret"]}
+        }
+      }
+    },
+    {
+      "type": "docroute.classificationComplete",
+      "label": "Document Classified",
+      "description": "Fires when AI classification is complete for a document",
+      "icon": "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01",
+      "category": "trigger",
+      "color": "green",
+      "colorHex": "#22c55e",
+      "configSchema": {
+        "properties": {
+          "documentType": {"type": "string", "title": "Document Type", "enum": ["citizen_complaint", "land_use_request", "business_license", "construction_permit", "tax_inquiry", "legal_petition", "general_inquiry"]},
+          "minConfidence": {"type": "number", "title": "Min Confidence (0-1)"}
+        }
+      }
+    },
+    {
+      "type": "docroute.correctionMade",
+      "label": "Officer Correction",
+      "description": "Fires when an officer corrects the AI classification",
+      "icon": "M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z",
+      "category": "trigger",
+      "color": "amber",
+      "colorHex": "#f59e0b",
+      "configSchema": {}
+    }
+  ],
+  "actions": [
+    {
+      "type": "docroute.ocrExtract",
+      "label": "Qwen OCR Extract",
+      "description": "Extract text from scanned document using Qwen-VL-Plus vision model",
+      "icon": "M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z",
+      "category": "action",
+      "color": "cyan",
+      "colorHex": "#06b6d4",
+      "configSchema": {
+        "properties": {
+          "model": {"type": "string", "title": "Vision Model", "enum": ["qwen-vl-plus", "qwen-vl-max"], "default": "qwen-vl-plus"},
+          "language": {"type": "string", "title": "Primary Language", "enum": ["auto", "vi", "en"], "default": "auto"}
+        }
+      }
+    },
+    {
+      "type": "docroute.classify",
+      "label": "Qwen AI Classify",
+      "description": "Classify document type and security level using Qwen-Max",
+      "icon": "M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z",
+      "category": "action",
+      "color": "violet",
+      "colorHex": "#8b5cf6",
+      "configSchema": {
+        "properties": {
+          "model": {"type": "string", "title": "Classification Model", "enum": ["qwen-max", "qwen-plus"], "default": "qwen-max"},
+          "enableMemorixBoost": {"type": "boolean", "title": "Use Institutional Memory", "default": true},
+          "minConfidence": {"type": "number", "title": "Min Confidence for Auto-Route", "default": 0.7}
+        }
+      }
+    },
+    {
+      "type": "docroute.memorixSearch",
+      "label": "Memorix Search",
+      "description": "Search institutional memory for similar past documents and corrections",
+      "icon": "M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z",
+      "category": "action",
+      "color": "amber",
+      "colorHex": "#f59e0b",
+      "configSchema": {
+        "properties": {
+          "topK": {"type": "number", "title": "Max Similar Results", "default": 5},
+          "searchType": {"type": "string", "title": "Search Type", "enum": ["documents", "corrections", "all"], "default": "all"}
+        }
+      }
+    },
+    {
+      "type": "docroute.autoRoute",
+      "label": "Auto-Route to Department",
+      "description": "Route document to the correct department based on classification and routing rules",
+      "icon": "M13 5l7 7-7 7M5 5l7 7-7 7",
+      "category": "action",
+      "color": "blue",
+      "colorHex": "#3b82f6",
+      "configSchema": {
+        "properties": {
+          "fallbackDepartment": {"type": "string", "title": "Fallback Department", "default": "Văn phòng UBND"},
+          "requireApprovalFor": {"type": "string", "title": "Require Approval for Security Level", "enum": ["none", "confidential", "secret", "top_secret"], "default": "secret"}
+        }
+      }
+    },
+    {
+      "type": "docroute.summarize",
+      "label": "Qwen AI Summarize",
+      "description": "Generate structured Vietnamese summary using Qwen-Max",
+      "icon": "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
+      "category": "action",
+      "color": "green",
+      "colorHex": "#22c55e",
+      "configSchema": {
+        "properties": {
+          "model": {"type": "string", "title": "Summary Model", "enum": ["qwen-max", "qwen-plus"], "default": "qwen-max"},
+          "language": {"type": "string", "title": "Summary Language", "enum": ["vi", "en", "auto"], "default": "vi"},
+          "sections": {"type": "string", "title": "Include Sections", "enum": ["full", "brief", "key_facts_only"], "default": "full"}
+        }
+      }
+    },
+    {
+      "type": "docroute.securityCheck",
+      "label": "Security Clearance Check",
+      "description": "Verify the receiving officer has clearance for the document's security level",
+      "icon": "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z",
+      "category": "action",
+      "color": "red",
+      "colorHex": "#ef4444",
+      "configSchema": {
+        "properties": {
+          "requiredRole": {"type": "string", "title": "Min Role for Access", "enum": ["viewer", "member", "editor", "admin"]},
+          "blockAction": {"type": "string", "title": "If Blocked", "enum": ["reject", "escalate", "queue"], "default": "escalate"}
+        }
+      }
+    },
+    {
+      "type": "docroute.memorixStore",
+      "label": "Store in Institutional Memory",
+      "description": "Save document and AI results to Memorix for future learning",
+      "icon": "M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2",
+      "category": "action",
+      "color": "indigo",
+      "colorHex": "#6366f1",
+      "configSchema": {
+        "properties": {
+          "includeSummary": {"type": "boolean", "title": "Include AI Summary", "default": true},
+          "includeFullText": {"type": "boolean", "title": "Include Full Document Text", "default": false},
+          "tags": {"type": "string", "title": "Additional Tags (comma-separated)"}
+        }
+      }
+    },
+    {
+      "type": "docroute.notifyDepartment",
+      "label": "Notify Department",
+      "description": "Send notification to the assigned department about the new document",
+      "icon": "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9",
+      "category": "action",
+      "color": "sky",
+      "colorHex": "#0ea5e9",
+      "configSchema": {
+        "properties": {
+          "priority": {"type": "string", "title": "Priority", "enum": ["normal", "high", "urgent"], "default": "normal"},
+          "includeAISummary": {"type": "boolean", "title": "Include AI Summary in Notification", "default": true}
+        }
+      }
+    }
+  ],
+  "navigation": [
+    {
+      "key": "docroute",
+      "labelKey": "docroute",
+      "icon": "M13 5l7 7-7 7M5 5l7 7-7 7",
+      "route": "/docroute",
+      "displayOrder": 5
+    }
+  ],
+  "translations": {
+    "en": {
+      "docroute": "DocRoute AI",
+      "docroute_desc": "AI Document Processing"
+    },
+    "vi": {
+      "docroute": "DocRoute AI",
+      "docroute_desc": "Xử lý Tài liệu AI"
+    }
+  }
+}

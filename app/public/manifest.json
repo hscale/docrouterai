@@ -1,0 +1,16 @@
+{
+  "name": "DocRoute AI",
+  "short_name": "DocRoute AI",
+  "description": "Hệ thống xử lý tài liệu thông minh cho cơ quan hành chính",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#132f5e",
+  "theme_color": "#132f5e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

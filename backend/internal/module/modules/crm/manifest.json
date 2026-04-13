@@ -1,0 +1,338 @@
+{
+  "name": "crm",
+  "version": "1.0.0",
+  "description": "Customer Relationship Management module",
+  "icon": "IconBriefcase",
+  "objects": [
+    {
+      "nameSingular": "person",
+      "namePlural": "people",
+      "labelSingular": "Person",
+      "labelPlural": "People",
+      "description": "A contact or lead",
+      "icon": "IconUser",
+      "isSearchable": true,
+      "fields": [
+        {"name": "nameFirstName", "label": "First Name", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "nameLastName", "label": "Last Name", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "emailsPrimaryEmail", "label": "Email", "type": "EMAIL", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "phonePrimaryPhoneNumber", "label": "Phone", "type": "PHONE", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "city", "label": "City", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "companyId", "label": "Company", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "linkedinUrl", "label": "LinkedIn", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "xUrl", "label": "X (Twitter)", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "avatarUrl", "label": "Avatar", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "jobTitle", "label": "Job Title", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "source", "label": "Source", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["INBOUND", "OUTBOUND", "REFERRAL", "CONFERENCE", "WEBSITE", "SOCIAL", "PARTNER"]}},
+        {"name": "phone", "label": "Phone", "type": "PHONE", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "linkedInUrl", "label": "LinkedIn", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "lastContactedAt", "label": "Last Contacted", "type": "DATE_TIME", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "leadScore", "label": "Lead Score", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    },
+    {
+      "nameSingular": "company",
+      "namePlural": "companies",
+      "labelSingular": "Company",
+      "labelPlural": "Companies",
+      "description": "An organization or business",
+      "icon": "IconBuildingSkyscraper",
+      "isSearchable": true,
+      "fields": [
+        {"name": "name", "label": "Name", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "domainName", "label": "Domain", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "addressCity", "label": "City", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "addressCountry", "label": "Country", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "addressStreet1", "label": "Street 1", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "addressStreet2", "label": "Street 2", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "addressPostcode", "label": "Postcode", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "addressState", "label": "State", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "employees", "label": "Employees", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "annualRecurringRevenue", "label": "ARR", "type": "CURRENCY", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "idealCustomerProfile", "label": "ICP", "type": "BOOLEAN", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "linkedinUrl", "label": "LinkedIn", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "xUrl", "label": "X (Twitter)", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "accountOwnerId", "label": "Account Owner", "type": "UUID", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "industry", "label": "Industry", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["TECHNOLOGY", "FINANCE", "HEALTHCARE", "MANUFACTURING", "RETAIL", "EDUCATION", "GOVERNMENT", "CONSULTING", "OTHER"]}},
+        {"name": "employeeCount", "label": "Employee Count", "type": "INTEGER", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "annualRevenue", "label": "Annual Revenue", "type": "CURRENCY", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "website", "label": "Website", "type": "LINK", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "billingAddress", "label": "Billing Address", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    },
+    {
+      "nameSingular": "opportunity",
+      "namePlural": "opportunities",
+      "labelSingular": "Opportunity",
+      "labelPlural": "Opportunities",
+      "description": "A sales deal or opportunity",
+      "icon": "IconTargetArrow",
+      "isSearchable": true,
+      "fields": [
+        {"name": "name", "label": "Name", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "stage", "label": "Stage", "type": "SELECT", "isNullable": true, "isUnique": false, "isSystem": false, "options": {"values": ["INCOMING", "MEETING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"]}},
+        {"name": "amount", "label": "Amount", "type": "CURRENCY", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "closeDate", "label": "Close Date", "type": "DATE_TIME", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "probability", "label": "Probability", "type": "PERCENT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "companyId", "label": "Company", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "pointOfContactId", "label": "Point of Contact", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "quoteId", "label": "Quote", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "expectedRevenue", "label": "Expected Revenue", "type": "CURRENCY", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "lostReason", "label": "Lost Reason", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "nextStepDate", "label": "Next Step Date", "type": "DATE_TIME", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    },
+    {
+      "nameSingular": "quote",
+      "namePlural": "quotes",
+      "labelSingular": "Quote",
+      "labelPlural": "Quotes",
+      "description": "Sales quote with line items linked to an opportunity",
+      "icon": "IconFileInvoice",
+      "isSearchable": true,
+      "fields": [
+        {"name": "quoteNumber", "label": "Quote #", "type": "TEXT", "isNullable": false, "isUnique": true, "isSystem": false},
+        {"name": "opportunityId", "label": "Opportunity", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "companyId", "label": "Company", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "contactId", "label": "Contact", "type": "RELATION", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "lineItems", "label": "Line Items", "type": "JSON", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "subtotal", "label": "Subtotal", "type": "CURRENCY", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "taxRate", "label": "Tax Rate", "type": "PERCENT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "taxAmount", "label": "Tax Amount", "type": "CURRENCY", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "totalAmount", "label": "Total", "type": "CURRENCY", "isNullable": false, "isUnique": false, "isSystem": false},
+        {"name": "status", "label": "Status", "type": "SELECT", "isNullable": false, "isUnique": false, "isSystem": false, "options": {"values": ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"]}},
+        {"name": "validUntil", "label": "Valid Until", "type": "DATE_TIME", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "terms", "label": "Terms & Conditions", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false},
+        {"name": "notes", "label": "Notes", "type": "TEXT", "isNullable": true, "isUnique": false, "isSystem": false}
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "type": "MANY_TO_ONE",
+      "sourceObject": "person",
+      "sourceField": "companyId",
+      "targetObject": "company"
+    },
+    {
+      "type": "MANY_TO_ONE",
+      "sourceObject": "opportunity",
+      "sourceField": "companyId",
+      "targetObject": "company"
+    },
+    {
+      "type": "MANY_TO_ONE",
+      "sourceObject": "opportunity",
+      "sourceField": "pointOfContactId",
+      "targetObject": "person"
+    }
+  ],
+  "triggers": [
+    {
+      "type": "crm.stageChanged",
+      "label": "Deal Stage Changed",
+      "description": "Fires when an opportunity pipeline stage changes",
+      "icon": "M13 7h8m0 0v8m0-8l-8 8-4-4-6 6",
+      "category": "trigger",
+      "color": "amber",
+      "colorHex": "#f59e0b",
+      "configSchema": {
+        "properties": {
+          "objectName": {"type": "string", "enum": ["opportunity"]},
+          "fromStage": {"type": "string", "title": "From Stage"},
+          "toStage": {"type": "string", "title": "To Stage"}
+        }
+      }
+    },
+    {
+      "type": "crm.newLead",
+      "label": "New Lead Added",
+      "description": "Fires when a new person is created in CRM",
+      "icon": "M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z",
+      "category": "trigger",
+      "color": "green",
+      "colorHex": "#22c55e",
+      "configSchema": {
+        "properties": {
+          "source": {"type": "string", "title": "Source Filter (optional)"}
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "type": "crm.createFollowUp",
+      "label": "Create Follow-Up Task",
+      "description": "Create a follow-up task linked to the CRM record",
+      "icon": "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4",
+      "category": "action",
+      "color": "violet",
+      "colorHex": "#8b5cf6",
+      "configSchema": {
+        "properties": {
+          "title": {"type": "string", "title": "Task Title"},
+          "dueInDays": {"type": "number", "title": "Due In (days)"},
+          "assignTo": {"type": "string", "title": "Assign To", "enum": ["owner", "creator", "specific"]}
+        }
+      }
+    },
+    {
+      "type": "crm.updateDealStage",
+      "label": "Update Deal Stage",
+      "description": "Move an opportunity to a different pipeline stage",
+      "icon": "M9 5l7 7-7 7",
+      "category": "action",
+      "color": "amber",
+      "colorHex": "#f59e0b",
+      "configSchema": {
+        "properties": {
+          "stage": {"type": "string", "title": "New Stage", "enum": ["INCOMING", "MEETING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"]}
+        }
+      }
+    }
+  ],
+  "starterWorkflows": [
+    {
+      "name": "Welcome Email for New Leads",
+      "description": "Automatically sends a welcome email when a new contact is added to CRM",
+      "triggerType": "crm.newLead",
+      "triggerConfig": {},
+      "definition": {
+        "steps": [
+          {
+            "id": "trigger-1",
+            "type": "crm.newLead",
+            "label": "New Lead Added",
+            "config": {}
+          },
+          {
+            "id": "action-1",
+            "type": "sendEmail",
+            "label": "Send Welcome Email",
+            "config": {
+              "to": "{{record.emailsPrimaryEmail}}",
+              "subject": "Welcome! We'd love to connect",
+              "body": "Hi {{record.nameFirstName}},\n\nThank you for your interest. We look forward to working with you.\n\nBest regards"
+            }
+          }
+        ],
+        "connections": [
+          {"source": "trigger-1", "target": "action-1"}
+        ]
+      }
+    },
+    {
+      "name": "Follow-Up Task on Deal Won",
+      "description": "Creates a follow-up task when an opportunity moves to Won stage",
+      "triggerType": "crm.stageChanged",
+      "triggerConfig": {"objectName": "opportunity", "toStage": "WON"},
+      "definition": {
+        "steps": [
+          {
+            "id": "trigger-1",
+            "type": "crm.stageChanged",
+            "label": "Deal Stage → Won",
+            "config": {"objectName": "opportunity", "toStage": "WON"}
+          },
+          {
+            "id": "action-1",
+            "type": "crm.createFollowUp",
+            "label": "Create Onboarding Task",
+            "config": {
+              "title": "Onboard new customer: {{record.name}}",
+              "dueInDays": 3,
+              "assignTo": "owner"
+            }
+          },
+          {
+            "id": "action-2",
+            "type": "sendNotification",
+            "label": "Notify Team",
+            "config": {
+              "message": "Deal won: {{record.name}} — Follow-up task created",
+              "channel": "team"
+            }
+          }
+        ],
+        "connections": [
+          {"source": "trigger-1", "target": "action-1"},
+          {"source": "action-1", "target": "action-2"}
+        ]
+      }
+    },
+    {
+      "name": "Notify Sales Manager on New Opportunity",
+      "description": "Sends a notification when a new opportunity is created above a threshold",
+      "triggerType": "recordCreated",
+      "triggerConfig": {"objectName": "opportunity"},
+      "definition": {
+        "steps": [
+          {
+            "id": "trigger-1",
+            "type": "recordCreated",
+            "label": "Opportunity Created",
+            "config": {"objectName": "opportunity"}
+          },
+          {
+            "id": "action-1",
+            "type": "sendNotification",
+            "label": "Notify Sales Manager",
+            "config": {
+              "message": "New opportunity: {{record.name}} — Stage: {{record.stage}}",
+              "channel": "manager"
+            }
+          }
+        ],
+        "connections": [
+          {"source": "trigger-1", "target": "action-1"}
+        ]
+      }
+    }
+  ],
+  "permissions": [
+    {"key": "crm.view_pipeline", "label": "View Pipeline", "description": "Can view the sales pipeline board", "category": "CRM"},
+    {"key": "crm.manage_pipeline", "label": "Manage Pipeline Stages", "description": "Can create, edit, and reorder pipeline stages", "category": "CRM"},
+    {"key": "crm.export_contacts", "label": "Export Contacts", "description": "Can export people and companies to CSV", "category": "CRM"},
+    {"key": "crm.bulk_email", "label": "Send Bulk Email", "description": "Can send email campaigns to contacts", "category": "CRM"},
+    {"key": "crm.manage_quotes", "label": "Manage Quotes", "description": "Can create and send quotes to customers", "category": "CRM"}
+  ],
+  "navigation": [
+    {"key": "crm", "label": "core.module_crm", "icon": "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z", "route": "", "order": 100},
+    {"key": "crm.people", "label": "core.people", "icon": "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z", "route": "/objects/people", "parent": "crm", "order": 1},
+    {"key": "crm.companies", "label": "core.companies", "icon": "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4", "route": "/objects/companies", "parent": "crm", "order": 2},
+    {"key": "crm.opportunities", "label": "core.opportunities", "icon": "M13 10V3L4 14h7v7l9-11h-7z", "route": "/objects/opportunities", "parent": "crm", "order": 3},
+    {"key": "crm.quotes", "label": "core.quotes", "icon": "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z", "route": "/objects/quotes", "parent": "crm", "order": 4}
+  ],
+  "translations": {
+    "en": {
+      "module_crm": "CRM",
+      "people": "People",
+      "companies": "Companies",
+      "opportunities": "Opportunities",
+      "quotes": "Quotes",
+      "object.person": "Person",
+      "object.people": "People",
+      "object.company": "Company",
+      "object.companies": "Companies",
+      "object.opportunity": "Opportunity",
+      "object.opportunities": "Opportunities",
+      "object.quote": "Quote",
+      "object.quotes": "Quotes"
+    },
+    "vi": {
+      "module_crm": "CRM",
+      "people": "Người liên hệ",
+      "companies": "Công ty",
+      "opportunities": "Cơ hội",
+      "quotes": "Báo giá",
+      "object.person": "Người liên hệ",
+      "object.people": "Người liên hệ",
+      "object.company": "Công ty",
+      "object.companies": "Công ty",
+      "object.opportunity": "Cơ hội",
+      "object.opportunities": "Cơ hội",
+      "object.quote": "Báo giá",
+      "object.quotes": "Báo giá"
+    }
+  }
+}
