@@ -40,6 +40,10 @@ func (s *Store) UpdateDocument(ctx context.Context, doc *DocumentProcessing) err
 	if err != nil {
 		stepsJSON = []byte("[]")
 	}
+	var wfJSON []byte
+	if doc.WorkflowExec != nil {
+		wfJSON, _ = json.Marshal(doc.WorkflowExec)
+	}
 	_, err = s.pool.Exec(ctx, `
 		UPDATE metadata.document_processing SET
 			document_type = $2,
@@ -52,24 +56,26 @@ func (s *Store) UpdateDocument(ctx context.Context, doc *DocumentProcessing) err
 			processing_steps = $9,
 			error_message = $10,
 			updated_at = now(),
-			completed_at = $11
+			completed_at = $11,
+			workflow_execution = $12
 		WHERE id = $1
 	`, doc.ID, doc.DocumentType, doc.SecurityLevel, doc.AIConfidence,
 		doc.AISummary, doc.AssignedDepartment, doc.ExtractedText,
-		doc.Status, stepsJSON, doc.ErrorMessage, doc.CompletedAt)
+		doc.Status, stepsJSON, doc.ErrorMessage, doc.CompletedAt, wfJSON)
 	return err
 }
 
 // GetDocument retrieves a document processing record by ID.
 func (s *Store) GetDocument(ctx context.Context, id string) (*DocumentProcessing, error) {
 	doc := &DocumentProcessing{}
-	var stepsJSON []byte
+	var stepsJSON, wfJSON []byte
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, workspace_id, file_name, file_path, file_type, file_size,
 			COALESCE(document_type, ''), security_level, ai_confidence,
 			COALESCE(ai_summary, ''), COALESCE(assigned_department, ''),
 			COALESCE(extracted_text, ''), status, processing_steps,
-			COALESCE(error_message, ''), created_at, updated_at, completed_at
+			COALESCE(error_message, ''), created_at, updated_at, completed_at,
+			workflow_execution
 		FROM metadata.document_processing WHERE id = $1
 	`, id).Scan(
 		&doc.ID, &doc.WorkspaceID, &doc.FileName, &doc.FilePath, &doc.FileType, &doc.FileSize,
@@ -77,11 +83,18 @@ func (s *Store) GetDocument(ctx context.Context, id string) (*DocumentProcessing
 		&doc.AISummary, &doc.AssignedDepartment,
 		&doc.ExtractedText, &doc.Status, &stepsJSON,
 		&doc.ErrorMessage, &doc.CreatedAt, &doc.UpdatedAt, &doc.CompletedAt,
+		&wfJSON,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get document %s: %w", id, err)
 	}
 	json.Unmarshal(stepsJSON, &doc.ProcessingSteps)
+	if len(wfJSON) > 0 {
+		var wf WorkflowExecution
+		if json.Unmarshal(wfJSON, &wf) == nil {
+			doc.WorkflowExec = &wf
+		}
+	}
 	return doc, nil
 }
 
@@ -92,7 +105,8 @@ func (s *Store) ListDocuments(ctx context.Context, workspaceID, securityLevel, s
 			COALESCE(document_type, ''), security_level, ai_confidence,
 			COALESCE(ai_summary, ''), COALESCE(assigned_department, ''),
 			COALESCE(extracted_text, ''), status, processing_steps,
-			COALESCE(error_message, ''), created_at, updated_at, completed_at
+			COALESCE(error_message, ''), created_at, updated_at, completed_at,
+			workflow_execution
 		FROM metadata.document_processing
 		WHERE workspace_id = $1
 	`
@@ -119,17 +133,24 @@ func (s *Store) ListDocuments(ctx context.Context, workspaceID, securityLevel, s
 	var docs []DocumentProcessing
 	for rows.Next() {
 		var doc DocumentProcessing
-		var stepsJSON []byte
+		var stepsJSON, wfJSON []byte
 		if err := rows.Scan(
 			&doc.ID, &doc.WorkspaceID, &doc.FileName, &doc.FilePath, &doc.FileType, &doc.FileSize,
 			&doc.DocumentType, &doc.SecurityLevel, &doc.AIConfidence,
 			&doc.AISummary, &doc.AssignedDepartment,
 			&doc.ExtractedText, &doc.Status, &stepsJSON,
 			&doc.ErrorMessage, &doc.CreatedAt, &doc.UpdatedAt, &doc.CompletedAt,
+			&wfJSON,
 		); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(stepsJSON, &doc.ProcessingSteps)
+		if len(wfJSON) > 0 {
+			var wf WorkflowExecution
+			if json.Unmarshal(wfJSON, &wf) == nil {
+				doc.WorkflowExec = &wf
+			}
+		}
 		docs = append(docs, doc)
 	}
 	return docs, nil
@@ -185,6 +206,175 @@ func MaxSecurityLevelForRole(role string) []string {
 	default:
 		return []string{"unclassified"}
 	}
+}
+
+// GetDashboardStats returns aggregate statistics for the dashboard.
+func (s *Store) GetDashboardStats(ctx context.Context, workspaceID string) (*DashboardStats, error) {
+	stats := &DashboardStats{
+		ByType:       make(map[string]int),
+		BySecurity:   make(map[string]int),
+		ByDepartment: make(map[string]int),
+		ByStatus:     make(map[string]int),
+	}
+
+	// Aggregate counts
+	rows, err := s.pool.Query(ctx, `
+		SELECT
+			COALESCE(document_type, 'unknown'),
+			COALESCE(security_level, 'unclassified'),
+			COALESCE(assigned_department, 'Unassigned'),
+			status,
+			ai_confidence,
+			created_at, completed_at
+		FROM metadata.document_processing
+		WHERE workspace_id = $1
+	`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var totalConfidence float64
+	var confCount int
+	var totalProcessingMs int64
+	var processedCount int
+
+	for rows.Next() {
+		var docType, secLevel, dept, status string
+		var confidence float32
+		var createdAt time.Time
+		var completedAt *time.Time
+
+		if err := rows.Scan(&docType, &secLevel, &dept, &status, &confidence, &createdAt, &completedAt); err != nil {
+			continue
+		}
+
+		stats.TotalDocuments++
+		stats.ByType[docType]++
+		stats.BySecurity[secLevel]++
+		stats.ByDepartment[dept]++
+		stats.ByStatus[status]++
+
+		if confidence > 0 {
+			totalConfidence += float64(confidence)
+			confCount++
+		}
+
+		switch status {
+		case "completed":
+			stats.CompletedCount++
+			if completedAt != nil {
+				ms := completedAt.Sub(createdAt).Milliseconds()
+				totalProcessingMs += ms
+				processedCount++
+			}
+		case "failed":
+			stats.FailedCount++
+		case "processing", "pending":
+			stats.ProcessingCount++
+		}
+	}
+
+	if confCount > 0 {
+		stats.AvgConfidence = totalConfidence / float64(confCount)
+	}
+	if processedCount > 0 {
+		stats.AvgProcessingMs = totalProcessingMs / int64(processedCount)
+	}
+
+	// Recent activity (last 10 documents)
+	actRows, err := s.pool.Query(ctx, `
+		SELECT id, COALESCE(document_type, ''), status, file_name, created_at
+		FROM metadata.document_processing
+		WHERE workspace_id = $1
+		ORDER BY created_at DESC LIMIT 10
+	`, workspaceID)
+	if err == nil {
+		defer actRows.Close()
+		for actRows.Next() {
+			var id, docType, status, fileName string
+			var created time.Time
+			if err := actRows.Scan(&id, &docType, &status, &fileName, &created); err != nil {
+				continue
+			}
+			action := "uploaded"
+			if status == "completed" {
+				action = "processed"
+			} else if status == "failed" {
+				action = "failed"
+			}
+			stats.RecentActivity = append(stats.RecentActivity, ActivityEntry{
+				Time:       created.Format(time.RFC3339),
+				Action:     action,
+				DocumentID: id,
+				Details:    fmt.Sprintf("%s → %s", fileName, docType),
+			})
+		}
+	}
+
+	return stats, nil
+}
+
+// GetWorkflowDefinitions returns all workflow definitions for a workspace.
+func (s *Store) GetWorkflowDefinitions(ctx context.Context, workspaceID string) ([]map[string]any, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, name, description, status, trigger_type, definition
+		FROM metadata.workflow_definition
+		WHERE workspace_id = $1 AND status = 'active'
+		ORDER BY name
+	`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var defs []map[string]any
+	for rows.Next() {
+		var id, name, desc, status, triggerType string
+		var definition []byte
+		if err := rows.Scan(&id, &name, &desc, &status, &triggerType, &definition); err != nil {
+			continue
+		}
+		var defJSON map[string]any
+		json.Unmarshal(definition, &defJSON)
+		defs = append(defs, map[string]any{
+			"id":           id,
+			"name":         name,
+			"description":  desc,
+			"status":       status,
+			"trigger_type": triggerType,
+			"definition":   defJSON,
+		})
+	}
+	return defs, nil
+}
+
+// FindMatchingWorkflow finds the workflow definition that matches a document type.
+func (s *Store) FindMatchingWorkflow(ctx context.Context, workspaceID, documentType string) (map[string]any, error) {
+	var id, name, desc, triggerType string
+	var definition []byte
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, name, description, trigger_type, definition
+		FROM metadata.workflow_definition
+		WHERE workspace_id = $1
+		  AND status = 'active'
+		  AND (trigger_config->>'documentType' = $2 OR trigger_config->>'documentType' IS NULL)
+		ORDER BY
+		  CASE WHEN trigger_config->>'documentType' = $2 THEN 0 ELSE 1 END
+		LIMIT 1
+	`, workspaceID, documentType).Scan(&id, &name, &desc, &triggerType, &definition)
+	if err != nil {
+		return nil, err
+	}
+	var defJSON map[string]any
+	json.Unmarshal(definition, &defJSON)
+	return map[string]any{
+		"id":           id,
+		"name":         name,
+		"description":  desc,
+		"trigger_type": triggerType,
+		"definition":   defJSON,
+	}, nil
 }
 
 // NowISO returns current time in ISO format.

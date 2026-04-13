@@ -1,4 +1,4 @@
-# DocRoute AI — Master Plan
+# DocRoute AI — Master Plan (Hackathon Win Strategy)
 
 ## Overview
 
@@ -15,27 +15,28 @@ AI-powered government document classification, routing & tracking system for the
 | 3 | [ai-pipeline](ai-pipeline/) | Document upload handler + AI pipeline (OCR/classify/route/summarize) in `backend/internal/docroute/` | Done |
 | 4 | [document-processing-ui](document-processing-ui/) | DocRoutePage with upload, badges, summary, timeline, security filter | Done |
 | 5 | [demo-setup](demo-setup/) | Vietnamese sample documents + seeder script | Done |
+| 6 | [demo-documents-expansion](demo-documents-expansion/) | 12+ more Vietnamese government documents across all 7 types | Done |
+| 7 | [backend-stats-workflow](backend-stats-workflow/) | Stats API + Memorix graph API + workflow tracking in pipeline | Done |
+| 8 | [command-center-ui](command-center-ui/) | Unified command center: workflow viz, memorix graph, stats dashboard, data models | Done |
 
-## Files Created/Modified
+## Key Files
 
-### New Files
+### Existing (Day 1)
 - `backend/internal/dashscope/client.go` — DashScope API client
-- `backend/internal/dashscope/json.go` — JSON parsing helper
 - `backend/internal/docroute/models.go` — Data models
 - `backend/internal/docroute/store.go` — Database persistence
 - `backend/internal/docroute/pipeline.go` — AI processing pipeline
 - `backend/internal/docroute/handler.go` — HTTP handler
-- `backend/internal/migration/migrations/024_docroute.sql` — Database migration
+- `backend/internal/memorix/client.go` — Memorix REST client
+- `backend/internal/migration/migrations/024_docroute.sql` — Document schema
+- `backend/internal/migration/migrations/025_docroute_workflows.sql` — Workflow definitions
 - `app/src/pages/DocRoutePage.tsx` — Frontend page
 - `demo/samples/*.txt` — 3 Vietnamese sample documents
 - `demo/seed_demo.py` — Demo data seeder
 
-### Modified Files
-- `backend/internal/config/config.go` — Added DashScopeConfig
-- `backend/internal/migration/migrator.go` — Registered migration 024
-- `backend/cmd/api/main.go` — Wired DocRoute handler + routes
-- `app/src/App.tsx` — Added /docroute route
-- `app/src/components/Layout.tsx` — Added sidebar nav item
-- `app/src/index.css` — Added spin animation
-- `app/src/i18n/en.json` — Added DocRoute i18n keys
-- `app/src/i18n/vi.json` — Added DocRoute i18n keys
+### New (Day 2 — Hackathon Enhancement)
+- `demo/samples/*.txt` — 12+ more Vietnamese sample documents
+- `backend/internal/docroute/handler.go` — Enhanced with stats + memorix graph + workflow endpoints
+- `backend/internal/docroute/store.go` — Enhanced with stats queries
+- `backend/internal/docroute/pipeline.go` — Enhanced with workflow tracking
+- `app/src/pages/DocRoutePage.tsx` — Unified command center with all 3 pillars
