@@ -145,6 +145,12 @@ func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 		}
 	}
 
+	// Final persist: mark completed and save all fields
+	now := time.Now()
+	doc.Status = "completed"
+	doc.CompletedAt = &now
+	p.store.UpdateDocument(ctx, doc)
+
 	log.Printf("DocRoute: processed document %s → type=%s dept=%s confidence=%.0f%%",
 		doc.ID, doc.DocumentType, doc.AssignedDepartment, doc.AIConfidence*100)
 	return nil
