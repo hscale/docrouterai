@@ -1,0 +1,53 @@
+CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+Độc lập - Tự do - Hạnh phúc
+---
+
+BÁO CÁO ĐÁNH GIÁ TÁC ĐỘNG MÔI TRƯỜNG
+(Tóm tắt — Bản gửi Sở TN&MT)
+
+Dự án: TRẠM XĂNG DẦU BẾN LỨC SỐ 5
+Chủ đầu tư: Phan Quốc Việt
+Đơn vị tư vấn: Công ty TNHH Tư vấn Môi trường Xanh (Giấy phép số: MT-2024-089)
+Số báo cáo: ĐTM-2026-LA-0178
+
+I. MÔ TẢ DỰ ÁN:
+- Vị trí: Km 32+500, QL1A, Xã Nhựt Chánh, Huyện Bến Lức, Long An
+- Diện tích: 800 m²
+- Công suất: Bán lẻ xăng dầu ~30.000 lít/ngày
+- Thời gian hoạt động: 06:00 — 22:00 hàng ngày
+
+II. CÁC TÁC ĐỘNG MÔI TRƯỜNG CHÍNH:
+
+1. CHẤT LƯỢNG KHÔNG KHÍ:
+   - Phát thải VOCs (hợp chất hữu cơ bay hơi) từ bơm xăng: ~2.5 kg/ngày
+   - Biện pháp giảm thiểu: Hệ thống thu hồi hơi xăng (Giai đoạn II) lắp tại cột bơm
+   - Dự báo nồng độ VOCs tại ranh giới: 0.8 mg/m³ (QCVN 06:2009 cho phép: 5 mg/m³) → ĐẠT
+
+2. NƯỚC THẢI:
+   - Nước mưa chảy tràn qua khu vực bơm: có nguy cơ nhiễm dầu
+   - Biện pháp: Bể tách dầu mỡ 3 ngăn (5m³) → xử lý đạt QCVN 40:2011 cột B
+   - Nước thải sinh hoạt (6 nhân viên): bể tự hoại 3 ngăn → thoát vào cống chung
+
+3. CHẤT THẢI RẮN:
+   - Chất thải nguy hại: giẻ lau dầu, bùn bể tách dầu → hợp đồng với đơn vị thu gom CTNH
+   - Chất thải thông thường: ~10 kg/ngày → thu gom theo lịch địa phương
+
+4. SỰ CỐ MÔI TRƯỜNG:
+   - Rủi ro rò rỉ bể ngầm: giám sát bằng đầu dò áp suất liên tục
+   - Rủi ro tràn đổ: bờ bao chống tràn + vật liệu hấp thụ sự cố
+   - Kế hoạch ứng phó sự cố đã lập, diễn tập 2 lần/năm
+
+III. CAM KẾT MÔI TRƯỜNG:
+1. Lắp đặt hoàn chỉnh hệ thống thu hồi hơi xăng trước khi vận hành
+2. Quan trắc môi trường định kỳ 3 tháng/lần (không khí, nước, tiếng ồn)
+3. Báo cáo giám sát môi trường gửi Sở TN&MT 6 tháng/lần
+4. Quỹ bảo vệ môi trường: 50 triệu đồng/năm
+
+IV. KẾT LUẬN CỦA ĐƠN VỊ TƯ VẤN:
+Dự án đáp ứng các quy chuẩn kỹ thuật quốc gia về môi trường. Các biện pháp giảm thiểu phù hợp và khả thi. Đề nghị Sở TN&MT phê duyệt báo cáo ĐTM.
+
+                                    Long An, ngày 20/03/2026
+                                    GIÁM ĐỐC CTY TƯ VẤN MÔI TRƯỜNG XANH
+
+                                    (Đã ký và đóng dấu)
+                                    ThS. Nguyễn Thanh Sơn

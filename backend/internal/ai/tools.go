@@ -365,7 +365,7 @@ func NavigateUIDefinition() map[string]any {
 			"properties": map[string]any{
 				"route": map[string]any{
 					"type":        "string",
-					"description": "The frontend route path to navigate to. Use: /dashboard, /crm, /workflows, /tasks, /objects/{namePlural} for object LIST pages (e.g. /objects/people), /object/{nameSingular}/{id} for a specific RECORD (e.g. /object/person/uuid — note singular!), /settings, /settings/data-model, /settings/modules, /settings/members, /settings/roles, /settings/languages, /settings/translations, /settings/navigation, /settings/apis, /settings/audit-log, /settings/appearance, /settings/profile, /settings/general, /settings/workspaces",
+					"description": "The frontend route path to navigate to. Use: /docroute for DocRoute AI (document classification/routing), /dashboard, /crm, /workflows, /tasks, /objects/{namePlural} for object LIST pages (e.g. /objects/people), /object/{nameSingular}/{id} for a specific RECORD (e.g. /object/person/uuid — note singular!), /settings, /settings/data-model, /settings/modules, /settings/members, /settings/roles, /settings/languages, /settings/translations, /settings/navigation, /settings/apis, /settings/audit-log, /settings/appearance, /settings/profile, /settings/general, /settings/workspaces",
 				},
 				"label": map[string]any{
 					"type":        "string",

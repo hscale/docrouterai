@@ -140,6 +140,7 @@ func main() {
 	// AI Chatbot service
 	var aiHandler *aipkg.Handler
 	var moduleCreator *aipkg.CreateModuleExecutor
+	var aiToolRegistry *aipkg.ToolRegistry // accessible for DocRoute tool registration
 	if cfg.AI.APIKey != "" {
 		sessionStore := aipkg.NewSessionStore(30 * time.Minute)
 		convStore := aipkg.NewConversationStore(pool)
@@ -171,6 +172,8 @@ func main() {
 		toolRegistry.Register("zalo_oa_followers", aipkg.NewZaloOAFollowersExecutor(channelSvc), aipkg.ZaloOAFollowersDefinition())
 		moduleCreator = aipkg.NewCreateModuleExecutor(cfg.AI, defStore, registry)
 		toolRegistry.Register("ai_create_module", moduleCreator, aipkg.CreateModuleDefinition())
+
+		aiToolRegistry = toolRegistry // expose for DocRoute tools below
 
 		aiSvc := aipkg.NewAIService(cfg.AI, sessionStore, toolRegistry)
 		aiSvc.SetMetadataLoader(func(ctx context.Context, wsID uuid.UUID) (aipkg.MetadataSnapshot, error) {
@@ -220,6 +223,15 @@ func main() {
 			drPipeline.SetMemorix(mxClient)
 			docrouteHandler.SetMemorix(mxClient)
 			log.Printf("DocRoute Memorix enabled (url: %s, project: %s)", cfg.Memorix.URL, cfg.Memorix.Project)
+		}
+
+		// Register DocRoute tools into AI chatbot so the assistant can query documents
+		if aiToolRegistry != nil {
+			aiToolRegistry.Register("docroute_query", aipkg.NewDocRouteQueryExecutor(drStore), aipkg.DocRouteQueryDefinition())
+			aiToolRegistry.Register("docroute_get_document", aipkg.NewDocRouteGetDocExecutor(drStore), aipkg.DocRouteGetDocDefinition())
+			aiToolRegistry.Register("docroute_stats", aipkg.NewDocRouteStatsExecutor(drStore), aipkg.DocRouteStatsDefinition())
+			aiToolRegistry.Register("docroute_routing_rules", aipkg.NewDocRouteRulesExecutor(drStore), aipkg.DocRouteRulesDefinition())
+			log.Println("DocRoute AI tools registered in AI chatbot")
 		}
 
 		log.Printf("DocRoute AI enabled (endpoint: %s)", cfg.DashScope.Endpoint)

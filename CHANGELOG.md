@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-04-14 -- E2E Fixes + Recovery (Day 3)
+
+12 files modified, 18 new files, 731 insertions, 146 deletions
+
+### Fixed
+- "Xem tài liệu gốc" button now fetches with JWT auth (was: `<a>` tag → 401 UNAUTHENTICATED)
+- Blob URL UTF-8 encoding for Vietnamese text files (was: garbled diacritics)
+- 27 documents stuck at "Tóm tắt AI Running..." recovered via new resume pipeline
+- Memorix client timeout increased 10s → 60s (was: context deadline exceeded on ARM64)
+
+### Added
+- Backend: POST /docroute/reprocess-stuck — recovers documents stuck in processing
+- Backend: ResumeDocument() pipeline method — resumes from last completed step
+- Backend: ListStuckDocuments() store query
+- Backend: DocRoute AI chatbot tools (docroute_query, docroute_get_document, docroute_stats, docroute_routing_rules)
+- Demo: 15 new Vietnamese government sample documents (gas station permits, complaints, memos)
+- Docs: devpost-submission.md, track-public-sector.md, updated demo-script.md
+
+### Changed
+- DocRoutePage.tsx: "Xem tài liệu gốc" changed from <a> link to <button> with fetch+blob
+- memorix client.go: HTTP timeout 10s → 60s
+- system_prompt.go: enhanced AI system prompt for DocRoute context
+
 ## 2026-04-13 evening -- Command Center (Day 2)
 
 23 files changed, 2364 insertions, 436 deletions
