@@ -47,7 +47,24 @@ SAMPLE_DOCS = [
     "demo/samples/land_use_request_02.txt",
     "demo/samples/land_use_complaint_02.txt",
     "demo/samples/business_license_02.txt",
+    "demo/samples/business_license_gas_station.txt",
+    "demo/samples/gas_station_pccc_report.txt",
+    "demo/samples/gas_station_environmental.txt",
+    "demo/samples/gas_station_construction_permit.txt",
+    "demo/samples/gas_station_land_confirmation.txt",
+    "demo/samples/gas_station_citizen_objection.txt",
+    "demo/samples/gas_station_inspection_failed.txt",
+    "demo/samples/gas_station_dept_review.txt",
     "demo/samples/general_inquiry_02.txt",
+    # Security levels: confidential + top_secret
+    "demo/samples/confidential_interoffice_memo.txt",
+    "demo/samples/top_secret_security_incident.txt",
+    # Demo scenarios: cross-dept, urgent, ambiguous, batch
+    "demo/samples/cross_dept_land_construction.txt",
+    "demo/samples/urgent_complaint_deadline.txt",
+    "demo/samples/batch_related_case_01.txt",
+    # NOTE: ambiguous_mixed_type_01.txt and _02.txt are for LIVE demo
+    # upload — do NOT seed them, so the learning loop is demonstrated fresh
 ]
 
 
@@ -82,41 +99,51 @@ def login(email: str, password: str) -> str:
     if not login_token:
         return ""
 
-    # Step 2: Exchange for access token
+    # Step 2: Exchange for access token (vars key must match resolver field name)
     result = graphql(
-        """mutation($appToken: String!) {
-            getAccessTokensFromLoginToken(loginToken: $appToken) {
+        """mutation($loginToken: String!) {
+            getAccessTokensFromLoginToken(loginToken: $loginToken) {
                 tokens { accessToken { token } refreshToken { token } }
             }
         }""",
-        {"appToken": login_token},
+        {"loginToken": login_token},
     )
-    return result.get("data", {}).get("getAccessTokensFromLoginToken", {}).get("tokens", {}).get("accessToken", {}).get("token", "")
+    tokens = result.get("data", {}).get("getAccessTokensFromLoginToken", {}).get("tokens")
+    if not tokens:
+        return ""
+    return tokens.get("accessToken", {}).get("token", "")
 
 
 def signup(email: str, password: str, name: str) -> str:
     """Create a new account."""
+    # Split name into first/last for the input object
+    parts = name.split(" ", 1)
+    first_name = parts[0]
+    last_name = parts[1] if len(parts) > 1 else ""
     result = graphql(
-        """mutation($email: String!, $password: String!, $name: String!) {
-            signUp(email: $email, password: $password, name: $name) {
+        """mutation($input: SignUpInput!) {
+            signUp(input: $input) {
                 loginToken { token }
             }
         }""",
-        {"email": email, "password": password, "name": name},
+        {"input": {"email": email, "password": password, "firstName": first_name, "lastName": last_name}},
     )
     login_token = result.get("data", {}).get("signUp", {}).get("loginToken", {}).get("token")
     if not login_token:
         return ""
     # Exchange for access token
     result = graphql(
-        """mutation($appToken: String!) {
-            getAccessTokensFromLoginToken(loginToken: $appToken) {
+        """mutation($loginToken: String!) {
+            getAccessTokensFromLoginToken(loginToken: $loginToken) {
                 tokens { accessToken { token } refreshToken { token } }
             }
         }""",
-        {"appToken": login_token},
+        {"loginToken": login_token},
     )
-    return result.get("data", {}).get("getAccessTokensFromLoginToken", {}).get("tokens", {}).get("accessToken", {}).get("token", "")
+    tokens = result.get("data", {}).get("getAccessTokensFromLoginToken", {}).get("tokens")
+    if not tokens:
+        return ""
+    return tokens.get("accessToken", {}).get("token", "")
 
 
 def upload_document(filepath: str, token: str) -> dict:

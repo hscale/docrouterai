@@ -54,6 +54,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/docroute/stats", h.handleStats)
 	r.Get("/docroute/memorix-graph", h.handleMemorixGraph)
 	r.Get("/docroute/workflows", h.handleWorkflows)
+	r.Post("/docroute/reprocess-stuck", h.handleReprocessStuck)
 }
 
 // handleUpload accepts a file upload and starts AI processing.
@@ -484,4 +485,42 @@ func (h *Handler) handleSimilar(w http.ResponseWriter, r *http.Request) {
 		"similar": filtered,
 		"total":   len(filtered),
 	})
+}
+
+// handleReprocessStuck finds documents stuck in "processing" and resumes them.
+func (h *Handler) handleReprocessStuck(w http.ResponseWriter, r *http.Request) {
+	docs, err := h.store.ListStuckDocuments(r.Context())
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		return
+	}
+
+	// Respond immediately with count, process in background
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"message":  fmt.Sprintf("Reprocessing %d stuck documents", len(docs)),
+		"count":    len(docs),
+		"document_ids": func() []string {
+			ids := make([]string, len(docs))
+			for i, d := range docs {
+				ids[i] = d.ID
+			}
+			return ids
+		}(),
+	})
+
+	// Process each stuck document in the background with rate limiting
+	for _, doc := range docs {
+		doc := doc // capture
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			if err := h.pipeline.ResumeDocument(ctx, &doc); err != nil {
+				log.Printf("DocRoute: reprocess failed for %s: %v", doc.ID, err)
+			}
+			// Small delay between docs to avoid rate limiting
+			time.Sleep(2 * time.Second)
+		}()
+		time.Sleep(500 * time.Millisecond) // stagger goroutine launches
+	}
 }

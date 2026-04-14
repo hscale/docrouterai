@@ -26,7 +26,7 @@ func NewClient(baseURL, tenant, project, agent string) *Client {
 		tenant:  tenant,
 		project: project,
 		agent:   agent,
-		http:    &http.Client{Timeout: 10 * time.Second},
+		http:    &http.Client{Timeout: 60 * time.Second},
 	}
 }
 

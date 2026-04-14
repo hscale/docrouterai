@@ -150,6 +150,92 @@ func (p *Pipeline) Process(ctx context.Context, doc *DocumentProcessing) error {
 	return nil
 }
 
+// ResumeDocument picks up a stuck document from the last incomplete step.
+func (p *Pipeline) ResumeDocument(ctx context.Context, doc *DocumentProcessing) error {
+	// Determine how far the doc got based on which data fields are populated
+	hasText := doc.ExtractedText != ""
+	hasType := doc.DocumentType != ""
+	hasDept := doc.AssignedDepartment != ""
+	hasSummary := doc.AISummary != ""
+
+	if !hasText {
+		// Restart from beginning
+		return p.Process(ctx, doc)
+	}
+
+	if !hasType {
+		// Resume from classification
+		p.updateWorkflowNode(doc, "docroute.classify", "running", "")
+		classification, err := p.stepClassify(ctx, doc)
+		if err != nil {
+			p.updateWorkflowNode(doc, "docroute.classify", "failed", "")
+			return p.failPipeline(ctx, doc, 1, "Classification failed", err)
+		}
+		doc.DocumentType = classification.Type
+		doc.SecurityLevel = classification.SecurityLevel
+		doc.AIConfidence = float32(classification.Confidence)
+		p.completeStep(doc, 1, fmt.Sprintf("Type: %s (resumed)", classification.Type))
+		p.updateWorkflowNode(doc, "docroute.classify", "completed", "")
+		p.store.UpdateDocument(ctx, doc)
+	}
+
+	if !hasDept {
+		p.updateWorkflowNode(doc, "docroute.autoRoute", "running", "")
+		department, err := p.stepRoute(ctx, doc)
+		if err != nil {
+			department = "Văn phòng UBND"
+		}
+		doc.AssignedDepartment = department
+		p.completeStep(doc, 2, "Routed to: "+department+" (resumed)")
+		p.updateWorkflowNode(doc, "docroute.autoRoute", "completed", "")
+		p.store.UpdateDocument(ctx, doc)
+	}
+
+	if !hasSummary {
+		p.updateWorkflowNode(doc, "docroute.summarize", "running", "")
+		summary, err := p.stepSummarize(ctx, doc)
+		if err != nil {
+			p.failStep(doc, 3, err)
+			p.updateWorkflowNode(doc, "docroute.summarize", "failed", "")
+			log.Printf("DocRoute: resume summarize failed for %s: %v", doc.ID, err)
+		} else {
+			doc.AISummary = summary
+			p.completeStep(doc, 3, "Summary generated (resumed)")
+			p.updateWorkflowNode(doc, "docroute.summarize", "completed", "")
+		}
+	}
+
+	// Memorix store
+	p.updateWorkflowNode(doc, "docroute.memorixStore", "running", "")
+	if p.memorix != nil {
+		if err := p.memorix.StoreDocumentMemory(ctx, doc.ID, doc.DocumentType, doc.AssignedDepartment, doc.AISummary, doc.ExtractedText); err != nil {
+			log.Printf("DocRoute: memorix store failed for %s: %v", doc.ID, err)
+			p.updateWorkflowNode(doc, "docroute.memorixStore", "failed", "")
+		} else {
+			p.updateWorkflowNode(doc, "docroute.memorixStore", "completed", "")
+		}
+	} else {
+		p.updateWorkflowNode(doc, "docroute.memorixStore", "skipped", "")
+	}
+
+	// Mark completed
+	now := time.Now()
+	doc.Status = "completed"
+	doc.CompletedAt = &now
+	if doc.WorkflowExec != nil {
+		doc.WorkflowExec.Status = "completed"
+		doc.WorkflowExec.CurrentNode = ""
+		for i, n := range doc.WorkflowExec.Nodes {
+			if n.Status == "pending" || n.Status == "running" {
+				doc.WorkflowExec.Nodes[i].Status = "skipped"
+			}
+		}
+	}
+	p.store.UpdateDocument(ctx, doc)
+	log.Printf("DocRoute: resumed document %s → type=%s dept=%s", doc.ID, doc.DocumentType, doc.AssignedDepartment)
+	return nil
+}
+
 // failPipeline marks a step and the overall document as failed, persists, and returns the error.
 func (p *Pipeline) failPipeline(ctx context.Context, doc *DocumentProcessing, stepIdx int, msg string, err error) error {
 	p.failStep(doc, stepIdx, err)

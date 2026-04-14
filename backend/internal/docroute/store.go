@@ -194,6 +194,52 @@ func (s *Store) GetAllRoutingRules(ctx context.Context) ([]RoutingRule, error) {
 	return rules, nil
 }
 
+// ListStuckDocuments returns documents stuck in "processing" status (for recovery).
+func (s *Store) ListStuckDocuments(ctx context.Context) ([]DocumentProcessing, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, workspace_id, file_name, file_path, file_type, file_size,
+			COALESCE(document_type, ''), security_level, ai_confidence,
+			COALESCE(ai_summary, ''), COALESCE(assigned_department, ''),
+			COALESCE(extracted_text, ''), status, processing_steps,
+			COALESCE(error_message, ''), created_at, updated_at, completed_at,
+			workflow_execution
+		FROM metadata.document_processing
+		WHERE status = 'processing'
+		ORDER BY created_at ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var docs []DocumentProcessing
+	for rows.Next() {
+		var doc DocumentProcessing
+		var stepsJSON, wfJSON []byte
+		if err := rows.Scan(
+			&doc.ID, &doc.WorkspaceID, &doc.FileName, &doc.FilePath, &doc.FileType, &doc.FileSize,
+			&doc.DocumentType, &doc.SecurityLevel, &doc.AIConfidence,
+			&doc.AISummary, &doc.AssignedDepartment,
+			&doc.ExtractedText, &doc.Status, &stepsJSON,
+			&doc.ErrorMessage, &doc.CreatedAt, &doc.UpdatedAt, &doc.CompletedAt,
+			&wfJSON,
+		); err != nil {
+			return nil, err
+		}
+		if len(stepsJSON) > 0 {
+			json.Unmarshal(stepsJSON, &doc.ProcessingSteps)
+		}
+		if len(wfJSON) > 0 {
+			var wf WorkflowExecution
+			if json.Unmarshal(wfJSON, &wf) == nil {
+				doc.WorkflowExec = &wf
+			}
+		}
+		docs = append(docs, doc)
+	}
+	return docs, nil
+}
+
 // MaxSecurityLevelForRole returns the security levels visible to a given role.
 func MaxSecurityLevelForRole(role string) []string {
 	switch role {

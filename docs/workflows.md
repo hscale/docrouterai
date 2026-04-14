@@ -84,6 +84,213 @@ steps:
         security_level: ${steps.classify.output.security_level}
 ```
 
+## Workflow: Gas Station Permit (Multi-Department Case)
+
+```yaml
+name: gas-station-permit-processing
+trigger: document.uploaded
+description: |
+  Full lifecycle for gas station (trạm xăng) permit applications.
+  Involves 5+ departments: Sở Công Thương, PCCC, TN&MT, Xây dựng, UBND xã.
+  Demonstrates cross-department routing and parallel consultation.
+
+steps:
+  - id: ocr
+    type: llm
+    config:
+      provider: dashscope
+      model: qwen-vl-plus
+      prompt: |
+        Read this document. Extract all text, preserve formatting.
+        Language: auto-detect (Vietnamese/English)
+      input: ${trigger.document_image}
+
+  - id: classify
+    type: llm
+    config:
+      provider: dashscope
+      model: qwen-max
+      prompt: |
+        Classify this government document. For gas station permits,
+        identify which sub-type it is:
+        - business_license: Main application for trading license (Sở Công Thương)
+        - construction_permit: Building permit for station structure (Phòng QLĐT)
+        - land_use_request: Land zoning confirmation (Phòng TN&MT)
+        - general_inquiry: Environmental impact report, PCCC report
+        - citizen_complaint: Objection from residents
+        - legal_petition: Policy recommendation about the case
+
+        Also identify if this document is RELATED to an existing case.
+        Look for: same applicant name, same address, same project name.
+
+        Return JSON:
+        {
+          "type": "...",
+          "security_level": "unclassified|confidential|secret|top_secret",
+          "confidence": 0.0-1.0,
+          "related_case": "gas_station_ben_luc_5" or null,
+          "sub_category": "main_application|pccc|environmental|construction|land|objection"
+        }
+      input: ${steps.ocr.output}
+
+  - id: memorix_search
+    type: llm
+    config:
+      provider: memorix
+      action: search
+      query: ${steps.ocr.output}
+      top_k: 5
+      filter:
+        project: docroute-ai
+        tags: ["gas_station", "business_license", "xang_dau"]
+
+  - id: case_linking
+    type: condition
+    description: Link to existing case if related document detected
+    branches:
+      - when: ${steps.classify.output.related_case} != null
+        goto: link_to_case
+      - default:
+        goto: create_new_case
+
+  - id: create_new_case
+    type: http
+    config:
+      method: POST
+      url: ${env.BPMS_API}/api/docroute/cases
+      body:
+        case_name: ${steps.classify.output.related_case}
+        primary_document_id: ${trigger.document_id}
+        case_type: gas_station_permit
+
+  - id: link_to_case
+    type: http
+    config:
+      method: POST
+      url: ${env.BPMS_API}/api/docroute/cases/${steps.classify.output.related_case}/documents
+      body:
+        document_id: ${trigger.document_id}
+        sub_category: ${steps.classify.output.sub_category}
+
+  - id: route_by_subtype
+    type: condition
+    description: Route to correct department based on document sub-category
+    branches:
+      - when: ${steps.classify.output.sub_category} == "main_application"
+        goto: route_commerce
+      - when: ${steps.classify.output.sub_category} == "pccc"
+        goto: route_fire_dept
+      - when: ${steps.classify.output.sub_category} == "environmental"
+        goto: route_environment
+      - when: ${steps.classify.output.sub_category} == "construction"
+        goto: route_construction
+      - when: ${steps.classify.output.sub_category} == "land"
+        goto: route_land
+      - when: ${steps.classify.output.sub_category} == "objection"
+        goto: route_complaint
+      - default:
+        goto: route_general
+
+  - id: route_commerce
+    type: action
+    config:
+      action: docroute.autoRoute
+      target_department: Sở Công Thương
+      priority: high
+      requires_approval: true
+      approver_role: EDITOR
+
+  - id: route_fire_dept
+    type: action
+    config:
+      action: docroute.autoRoute
+      target_department: Phòng CS PCCC
+      priority: normal
+
+  - id: route_environment
+    type: action
+    config:
+      action: docroute.autoRoute
+      target_department: Sở TN&MT
+      priority: normal
+
+  - id: route_construction
+    type: action
+    config:
+      action: docroute.autoRoute
+      target_department: Phòng QLĐT
+      priority: normal
+      # Blocked until PCCC + Environmental approvals are in
+      blocked_by: [pccc_approval, environmental_approval]
+
+  - id: route_land
+    type: action
+    config:
+      action: docroute.autoRoute
+      target_department: Phòng TN&MT
+      priority: normal
+
+  - id: route_complaint
+    type: action
+    config:
+      action: docroute.autoRoute
+      target_department: UBND Xã
+      priority: high
+      # Citizen objections escalated for dialogue
+      additional_notification: Chủ đầu tư
+
+  - id: summarize
+    type: llm
+    config:
+      provider: dashscope
+      model: qwen-max
+      prompt: |
+        Summarize this gas station permit document for the receiving department.
+        Include:
+        1. Applicant: name, CCCD, contact
+        2. Project: Trạm xăng dầu Bến Lức số 5
+        3. This document's role in the permit process
+        4. Key data points (measurements, capacities, dates)
+        5. Required actions from this department
+        6. Dependencies on other departments
+        7. Deadline (if any)
+
+        Also note: what other documents in this case are still pending?
+        Format as structured Vietnamese summary.
+      input: ${steps.ocr.output}
+
+  - id: case_progress_check
+    type: http
+    config:
+      method: GET
+      url: ${env.BPMS_API}/api/docroute/cases/${steps.classify.output.related_case}/progress
+    description: |
+      Check if all required documents for gas station permit are complete:
+      ☐ Đơn xin cấp phép kinh doanh (Sở Công Thương)
+      ☐ Biên bản thẩm duyệt PCCC
+      ☐ Báo cáo ĐTM (Sở TN&MT)
+      ☐ Đơn xin GPXD (Phòng QLĐT)
+      ☐ Xác nhận quy hoạch đất (Phòng TN&MT)
+      ☐ Ý kiến người dân (nếu có)
+
+  - id: notify_progress
+    type: action
+    config:
+      action: docroute.notifyDepartment
+      priority: normal
+      include_case_progress: true
+      message_template: |
+        Hồ sơ trạm xăng ${case_name}: ${completed}/${total} tài liệu đã xử lý.
+        Tài liệu mới: ${document_title} — đã gửi đến ${target_department}.
+
+  - id: memorix_store
+    type: action
+    config:
+      action: docroute.memorixStore
+      include_summary: true
+      tags: ["gas_station", "xang_dau", "ben_luc", "${steps.classify.output.sub_category}"]
+```
+
 ## Workflow: Cross-Department Consultation
 
 ```yaml

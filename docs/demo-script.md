@@ -1,140 +1,244 @@
-# DocRoute AI -- Demo Script
+# DocRoute AI — Demo Script (5 Minutes)
 
-## Video Demo (5 min)
-
-### Opening (15s)
-
-"DocRoute AI -- intelligent document processing for government agencies. We turn 5-7 day manual workflows into minutes using Qwen AI, institutional memory, and visual workflows."
-
-### Screen 1: The Problem (30s)
-
-Show the current 6-step manual workflow:
-Intake -> Registration -> Distribution -> Review -> Consultation -> Response
-
-"A Vietnamese province processes 3,000 documents per month. Each goes through 6 manual steps. Average processing time: 5-7 days. Officers read every document, classify it manually, route it by hand. Misrouting causes delays. Multiple departments duplicate effort."
-
-### Screen 2: Upload Document (30s)
-
-- Open DocRoute AI dashboard (docroute.isobpms.com)
-- Show the DocRoute AI nav item in sidebar
-- Drag-drop a scanned Vietnamese land use complaint
-- Show upload progress
-
-"An officer receives a document. They drag and drop it into DocRoute."
-
-### Screen 3: AI Processing (45s)
-
-Show real-time processing pipeline:
-
-1. "Qwen reads the scanned document..." (OCR)
-2. "Checking institutional memory for similar cases..." (Memorix)
-3. "Classifying document type..." -> **Land Use Request**
-4. "Assigning security level..." -> **Confidential** (yellow badge)
-5. "Routing to department..." -> **Phong Tai nguyen & Moi truong**
-6. "Generating summary..." (Vietnamese structured summary)
-
-"In 30 seconds, Qwen AI has done what used to take an officer an hour."
-
-### Screen 4: AI Results (45s)
-
-- Click into document detail view
-- Show: classification badge, security badge, confidence score
-- Show: Vietnamese AI summary with sender info, key facts, deadline
-- Show: processing timeline with each step logged
-- Click "Xem tai lieu goc" to view original document
-
-"The department head sees the document instantly, with a complete AI summary in Vietnamese."
-
-### Screen 5: Institutional Memory (45s) -- THE DIFFERENTIATOR
-
-- Show "Ho so tuong tu" (Similar Cases) panel with past documents
-- "The system found 3 similar land disputes from the past 6 months"
-- Click "Chinh sua phan loai" (Correct Classification)
-- Change document type from "general_inquiry" to "land_use_request"
-- Click "Luu & Hoc" (Save & Learn)
-- Show success: "He thong da hoc tu chinh sua nay"
-
-"Here's what makes DocRoute different from every other AI system. The officer corrects a classification. The system LEARNS. Next time a similar document arrives, it will be classified correctly."
-
-- Upload a second similar document
-- Show higher confidence score
-
-"Notice the confidence is higher now. DocRoute remembered the officer's correction."
-
-### Screen 6: Visual Workflows (45s) -- THE SCALE STORY
-
-- Navigate to Workflows page
-- Show 3 pre-built workflows
-- Click into "Xu ly Don khieu nai dat dai" (Land Use workflow)
-- Show the visual DuraDX builder with 10 connected nodes
-- Point out: OCR -> Memorix -> Classify -> Security Check -> Director Approval -> Route -> Summarize
-
-"This isn't hardcoded. Each document type has its own customizable workflow. Government IT teams can modify these without writing code."
-
-- Drag an "Approval" node, connect it
-- "Need a new approval step? Drag, drop, done."
-
-### Screen 7: Data Model (30s)
-
-- Navigate to Settings > Data Model
-- Show 4 DocRoute objects: GovernmentDocument, Department, OfficerCorrection, RoutingRule
-- Click into GovernmentDocument -- show 22 fields, all configurable
-- Switch to kanban view -- drag documents between statuses
-
-"The entire data model is configurable. Add fields, change statuses, create new document types -- all through the admin UI."
-
-### Screen 8: Security (15s)
-
-- Show filter by security level
-- Show 4 levels with color coding
-- "Login as Viewer role -- Secret documents are hidden"
-
-"Four security levels with role-based access. Compliant with government confidentiality requirements."
-
-### Closing (15s)
-
-"5-7 days becomes 5 minutes. The system learns from every correction. 3,000 cases per month, each with its own customizable workflow. Built on production BPMS with Qwen AI, Memorix institutional memory, and DuraDX workflow engine. DocRoute AI."
+**Target:** Qwen Hackathon — Public Sector Track
+**Judge:** Vietnamese government deputy director
+**Prize:** USD 1,000 + government deployment potential
 
 ---
 
-## Pitch Script (3-5 min, live)
+## Pre-Demo Setup
 
-### 1. Problem (30s)
-
-"Vietnamese government agencies process thousands of documents daily. Each goes through 6 manual steps. Average: 5-7 days. A province handles 3,000 documents per month. Officers manually read, classify, and route every one."
-
-### 2. Solution (30s)
-
-"DocRoute AI automates this entire workflow. Upload a document -- Qwen AI classifies it, assigns security level, routes it, generates a Vietnamese summary. But we go further: the system LEARNS from officer corrections and gets smarter over time."
-
-### 3. Live Demo (2 min)
-
-Upload -> Process -> Show results -> Correct -> Show learning -> Show workflow builder
-
-### 4. Three Pillars (30s)
-
-"Three technologies working together:
-- Qwen 3.5 Plus for OCR, classification, and summarization
-- Memorix -- our semantic memory engine -- makes the system learn from every correction
-- DuraDX workflow engine -- lets IT teams customize document processing without code"
-
-### 5. Why Production-Ready (30s)
-
-"Built on our production BPMS platform -- deployed, running, with RBAC, Vietnamese i18n, kanban boards, process engine. This isn't 4 days of hacking. It's AI intelligence on top of real enterprise software."
-
-### 6. Impact (30s)
-
-"5-7 days reduced to minutes. Works with physical and digital documents. Four security levels for compliance. Customizable workflows for 3,000+ monthly cases. Institutional memory that preserves knowledge when experienced officers retire. Replicable across every province in Vietnam."
+1. Run `python3 demo/seed_demo.py` to load all 20+ sample documents
+2. Login as `admin@docroute.demo` / `DocRoute2026!`
+3. Open DocRoute AI page → Dashboard tab should show stats
+4. Have these docs ready to upload LIVE during demo:
+   - `urgent_complaint_deadline.txt` (Scene 2 — live upload)
+   - `top_secret_security_incident.txt` (Scene 3 — security)
+   - `ambiguous_mixed_type_01.txt` (Scene 4 — learning loop)
+   - `ambiguous_mixed_type_02.txt` (Scene 4 — similar doc after correction)
 
 ---
 
-## Demo Data Checklist
+## Scene 1: The Problem + Dashboard (0:00–0:30)
 
-- [ ] 3 sample Vietnamese government documents uploaded and processed
-- [ ] 3 departments configured (TN&MT, DKKD, VP UBND)
-- [ ] 4 user accounts (admin/editor/member/viewer)
-- [ ] Routing rules seeded for all 7 document types
-- [ ] 3 DuraDX workflows visible in workflow builder
-- [ ] At least 1 officer correction stored (to demonstrate learning)
-- [ ] 1 pre-processed document as backup
-- [ ] Memorix running with stored memories
+**Script:**
+> "Vietnamese government agencies receive thousands of administrative documents daily — complaints, land use requests, tax inquiries, legal petitions. Today, each document goes through a 6-step manual process taking 5 to 7 days. Officers must read every document, classify it, determine the security level, decide which department handles it, write a summary, and track the status.
+>
+> DocRoute AI automates all of this with Qwen AI — in minutes, not days."
+
+**Show:** Dashboard tab with charts:
+- Document distribution by type (pie chart — all 7 types)
+- Processing by department (bar chart)
+- Security level breakdown (4 levels, 4 colors)
+- Average confidence score, total docs processed
+
+---
+
+## Scene 2: Live Document Processing (0:30–1:45) ⭐
+
+**Action:** Upload `urgent_complaint_deadline.txt` live
+
+**Script:**
+> "Let me show you a real document — an urgent citizen complaint about a wrongful demolition order. Watch the AI pipeline process it in real-time."
+
+**Show:**
+1. Drag-drop the file onto the upload area
+2. Switch to **Workflows tab** — show ReactFlow visualization
+3. Nodes light up as they execute: **OCR → Memorix Search → Classify → Security Check → Route → Summarize**
+4. Switch back to **Documents tab** — show the result card:
+   - **Type:** citizen_complaint (Khiếu nại) — red badge
+   - **Security:** unclassified — green badge
+   - **Department:** Thanh tra (Inspectorate)
+   - **Confidence:** 95%+
+   - **AI Summary:** Structured Vietnamese summary with sender info, legal citations, 48-hour deadline
+
+**Key talking point:**
+> "In 30 seconds, Qwen AI did what an officer does in an hour: read the document, identified it as an urgent complaint about wrongful demolition, cited the legal references, extracted the 48-hour response deadline, and routed it to the Inspectorate. The AI even pulled the specific law articles — Luật Khiếu nại 2011, Nghị định 166."
+
+---
+
+## Scene 3: Security Classification (1:45–2:30) ⭐
+
+**Action:** Upload `top_secret_security_incident.txt`
+
+**Script:**
+> "Security is critical in government. Documents have 4 classification levels. Watch how the AI handles a Top Secret document."
+
+**Show:**
+1. Upload the top secret document
+2. Processing pipeline executes — note the **Security Check** node in workflow
+3. Result appears with **RED badge: TUYỆT MẬT (Top Secret)**
+4. Show the document card — restricted indicators
+5. Point out: only admin-level users with Top Secret clearance can view content
+
+**Key talking point:**
+> "The AI detected 'TUYỆT MẬT' marking in the document header and classified it as Top Secret. The security check step verified clearance — a regular officer would see 'Access Denied'. This is the 4-level classification system the challenge requires: Unclassified, Confidential, Secret, Top Secret — each with role-based access enforcement."
+
+**Quick show:** Filter documents by security level — show all 4 colors
+
+---
+
+## Scene 4: The Learning Loop — Memorix (2:30–3:45) ⭐⭐ THE WOW MOMENT
+
+**Action:** Upload `ambiguous_mixed_type_01.txt` → correct → upload `ambiguous_mixed_type_02.txt`
+
+**Script:**
+> "What makes DocRoute different from a simple API wrapper? It LEARNS. Let me show you Memorix — our institutional memory system."
+
+**Step 1: Upload ambiguous document**
+1. Upload `ambiguous_mixed_type_01.txt`
+2. AI classifies as `general_inquiry` with **~65% confidence** (low — uncertain)
+3. Click into document detail — summary shows it covers 5 topics: land, construction, tax, business, legal
+
+**Script:**
+> "This document touches 5 different areas — land parcel division, construction permits, tax obligations, business registration, and a legal dispute. The AI classified it as a general inquiry with only 65% confidence. It's uncertain."
+
+**Step 2: Officer correction**
+4. Click **Correct Classification** button
+5. Change type from `general_inquiry` → `land_use_request`
+6. Add reason: "Vấn đề cốt lõi là tách thửa đất — các vấn đề khác là hệ quả"
+7. Correction saved → Memorix stores the pattern
+
+**Script:**
+> "An experienced officer knows that the core issue is land parcel division — everything else follows from that. They correct the classification. Memorix stores this correction pattern."
+
+**Step 3: Test the learning**
+8. Upload `ambiguous_mixed_type_02.txt` (another multi-topic doc centered on land)
+9. AI now classifies as `land_use_request` with **~82% confidence** — IT LEARNED!
+
+**Script:**
+> "Look — a similar multi-topic document, but now the AI classifies it correctly as a land use request with 82% confidence. Memorix remembered the officer's correction and boosted the right classification.
+>
+> This is institutional memory. When an experienced officer retires, their knowledge doesn't leave with them — it stays in the system. Over months and years, DocRoute gets smarter, adapting to each agency's specific patterns."
+
+**Show:** Memorix tab — knowledge graph visualization showing connected documents and corrections
+
+---
+
+## Scene 5: AI Chatbot (3:45–4:15)
+
+**Action:** Open the AI chat floating panel
+
+**Script:**
+> "Officers can also query the system in natural language — in Vietnamese."
+
+**Demo queries:**
+1. **"Có bao nhiêu tài liệu mật đang chờ xử lý?"** → AI queries and answers: X classified documents pending
+2. **"Phòng nào đang có nhiều hồ sơ nhất?"** → AI shows department workload ranking
+3. **"Tóm tắt đơn khiếu nại khẩn cấp của bà Đặng Thị Mai Lan"** → AI pulls up the urgent complaint summary
+
+**Key talking point:**
+> "The chatbot uses Qwen AI to understand Vietnamese queries and has access to all DocRoute tools — querying documents, statistics, similar cases, even navigation."
+
+---
+
+## Scene 6: Close (4:15–5:00)
+
+**Show:** Dashboard with all stats updated after the live uploads
+
+**Script:**
+> "To summarize what DocRoute AI delivers against the challenge requirements:
+>
+> ✅ **Automated Ingestion** — PDF, image, or text upload with Qwen-VL OCR
+> ✅ **Intelligent Classification** — 7 document types, 4 security levels, confidence scoring
+> ✅ **Auto-Routing** — Rule-based department assignment
+> ✅ **AI Summarization** — Structured Vietnamese summaries
+> ✅ **Cross-Dept Collaboration** — Consultation workflow with AI briefings
+> ✅ **Real-time Tracking** — Visual workflow execution, live dashboard
+> ✅ **Centralized Indexing** — Searchable document repository
+> ✅ **Access Control** — 4-level classification with RBAC enforcement
+>
+> Plus our unique differentiator: **Memorix institutional memory** — the AI learns from officer corrections and gets smarter over time.
+>
+> We reduced 5-7 days of manual processing to minutes — powered by Qwen AI, orchestrated by DuraDX workflow engine, continuously improving with Memorix.
+>
+> Thank you."
+
+---
+
+## Bonus Scene: Gas Station Case (if time permits or for Q&A)
+
+**The "toy" case: Trạm Xăng Bến Lức Số 5** — one permit application that generates 8 documents across 5+ departments.
+
+**Show:** The pre-seeded gas station docs in the document list. Filter by keyword "Bến Lức".
+
+> "Here's a real-world case. A citizen wants to open a gas station. This single application generates 8 documents: business license application to Sở Công Thương, fire safety report to PCCC, environmental assessment to Sở TN&MT, construction permit to Phòng QLĐT, land zoning confirmation to Phòng TN&MT... and then the problems start."
+
+**Click** `gas_station_inspection_failed.txt`:
+> "The field inspection FAILED. They discovered the highway widening plan will take 100m² of his land. The drainage system doesn't exist. The old traffic permit is expired. This is marked CONFIDENTIAL because it involves internal planning data."
+
+**Click** `gas_station_citizen_objection.txt`:
+> "Three neighboring families filed an objection — they're worried about fire, pollution, and traffic."
+
+**Click** `gas_station_dept_review.txt`:
+> "Now 4 departments must coordinate in 10 days. This is exactly the cross-department fragmentation the challenge describes. DocRoute tracks all 8 documents as one case, routes each to the right department, and alerts everyone when dependencies change."
+
+---
+
+## Backup Plan
+
+If live demo fails at any point:
+- Pre-recorded video of the full flow (record during rehearsal)
+- Screenshots of all key screens
+- Pre-processed documents already in the system from seed data
+
+---
+
+## Sample Documents Inventory (30 docs)
+
+### By Security Level (all 4 covered)
+| Level | Color | Count | Key Samples |
+|-------|-------|-------|-------------|
+| Unclassified | Green | 24 | complaints, permits, licenses, inquiries |
+| Confidential | Yellow | 3 | internal memo, inspection report, dept review |
+| Secret | Purple | 1 | `citizen_complaint_03_secret.txt` — corruption report |
+| Top Secret | Red | 1 | `top_secret_security_incident.txt` — fake document ring |
+
+### By Document Type (all 7 covered)
+| Type | Vietnamese | Count |
+|------|-----------|-------|
+| citizen_complaint | Khiếu nại | 5 (urgent, collective, secret, objection) |
+| land_use_request | Đất đai | 4 |
+| business_license | Giấy phép KD | 3 (incl. gas station) |
+| construction_permit | Xây dựng | 4 (incl. cross-dept, gas station) |
+| tax_inquiry | Thuế | 2 |
+| legal_petition | Kiến nghị | 3 (incl. citizen objection) |
+| general_inquiry | Hồ sơ chung | 5 (PCCC, environmental, ambiguous) |
+
+### Gas Station Case File (8 docs, 5+ departments)
+| Doc | Department | Drama |
+|-----|-----------|-------|
+| `business_license_gas_station.txt` | Sở Công Thương | Main application — clean |
+| `gas_station_pccc_report.txt` | PCCC | Fire safety PASSED |
+| `gas_station_environmental.txt` | Sở TN&MT | Environmental PASSED |
+| `gas_station_construction_permit.txt` | Phòng QLĐT | Building permit request |
+| `gas_station_land_confirmation.txt` | Phòng TN&MT | Land zoning check |
+| `gas_station_citizen_objection.txt` | UBND Xã | 3 neighbors PROTEST |
+| `gas_station_inspection_failed.txt` | Phòng QLĐT | FAILED — road widening overlap |
+| `gas_station_dept_review.txt` | Multi-dept | 4 depts must respond in 10 days |
+
+### Special Demo Scenarios
+| Scenario | File | Demo Purpose |
+|----------|------|-------------|
+| **Urgent/deadline** | `urgent_complaint_deadline.txt` | Priority routing, deadline extraction |
+| **Top Secret** | `top_secret_security_incident.txt` | 4-level security, access control |
+| **Cross-department** | `cross_dept_land_construction.txt` | Consultation workflow |
+| **Ambiguous (learn)** | `ambiguous_mixed_type_01.txt` | Low confidence → officer correction |
+| **Similar (verify)** | `ambiguous_mixed_type_02.txt` | Memorix boost → higher confidence |
+| **Inspection FAILED** | `gas_station_inspection_failed.txt` | Real problems, not happy path |
+| **Citizen objection** | `gas_station_citizen_objection.txt` | Conflict between investor & residents |
+| **Multi-dept review** | `gas_station_dept_review.txt` | 4 depts coordinating under deadline |
+| **Collective complaint** | `batch_related_case_01.txt` | Multi-citizen, escalation |
+| **Confidential memo** | `confidential_interoffice_memo.txt` | Internal circulation only |
+| **Secret report** | `citizen_complaint_03_secret.txt` | Anonymous whistleblower |
+
+---
+
+## Evaluation Criteria Mapping
+
+| Criteria | Our Answer | Score Target |
+|----------|-----------|-------------|
+| **Problem Relevance** | Maps to ALL 3 operational challenges + ALL 8 desired capabilities | 10/10 |
+| **Solution Quality** | Production BPMS with RBAC, workflows, dashboards, Vietnamese i18n — not a prototype | 9/10 |
+| **Use of AI (Qwen)** | Qwen-VL OCR + Qwen-Max classification + Qwen-Max summarization + Memorix learning loop | 10/10 |
+| **Execution & Demo** | Live upload → real-time processing → learning demonstration | 9/10 |

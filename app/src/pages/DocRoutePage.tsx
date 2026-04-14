@@ -722,12 +722,36 @@ function DocumentDetail({ doc, onBack, onDocUpdated, graph }: {
             </div>
           )}
 
-          <a href={`${API_URL}/docroute/documents/${doc.id}/file`} target="_blank" rel="noopener noreferrer"
+          <button onClick={() => {
+              const w = window.open('', '_blank')
+              if (!w) { alert('Trình duyệt chặn popup. Vui lòng cho phép popup.'); return }
+              w.document.write('<p>Đang tải tài liệu...</p>')
+              ;(async () => {
+                try {
+                  const token = await getValidToken()
+                  const res = await fetch(`${API_URL}/docroute/documents/${doc.id}/file`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  })
+                  if (!res.ok) throw new Error(res.statusText)
+                  const ct = res.headers.get('content-type') || ''
+                  let blob: Blob
+                  if (ct.startsWith('text/')) {
+                    const text = await res.text()
+                    blob = new Blob([text], { type: ct.includes('charset') ? ct : ct + '; charset=utf-8' })
+                  } else {
+                    blob = await res.blob()
+                  }
+                  w.location.href = URL.createObjectURL(blob)
+                } catch (e: any) {
+                  w.document.write('<p style="color:red">Không thể tải tài liệu: ' + (e.message || e) + '</p>')
+                }
+              })()
+            }}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8,
               background: 'var(--primary)', color: 'var(--text-on-primary)', fontSize: 13, fontWeight: 600,
-              textDecoration: 'none', width: 'fit-content' }}>
+              border: 'none', cursor: 'pointer', width: 'fit-content' }}>
             <IconEye size={16} /> Xem tài liệu gốc
-          </a>
+          </button>
         </div>
 
         {/* Col 2: Processing Timeline + Similar Cases */}
