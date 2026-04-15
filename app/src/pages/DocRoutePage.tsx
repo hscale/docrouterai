@@ -1163,6 +1163,16 @@ export default function DocRoutePage() {
 
   useEffect(() => { loadDocuments(); loadStats(); loadGraph(); loadRules() }, [loadDocuments, loadStats, loadGraph, loadRules])
 
+  // Auto-select document from URL param ?doc={id} (linked from /tasks inbox)
+  useEffect(() => {
+    const docId = new URLSearchParams(window.location.search).get('doc')
+    if (docId && !selectedDoc) {
+      apiFetch(`/docroute/documents/${docId}`)
+        .then(doc => setSelectedDoc(doc))
+        .catch(() => {})
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!hasProcessing || selectedDoc) return
     const interval = setInterval(() => { loadDocuments(); loadStats() }, 3000)
