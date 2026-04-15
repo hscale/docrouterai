@@ -1,6 +1,23 @@
 # Changelog
 
-## [Day 4] 2026-04-15 — Real Workflow System
+## 2026-04-15 — Task Click Navigation (PR #7)
+
+### Fixed
+- Clicking a task in the inbox now navigates to DocRoute page with the document auto-selected, instead of navigating to /object/document_processing
+
+## 2026-04-15 — Fix Task Assignee (PR #6)
+
+### Fixed
+- Task inbox matching now resolves workspace admin user_id correctly for task assignment
+
+## 2026-04-15 — Wire Workflow Tasks (PR #5)
+
+### Added
+- Workflow human nodes now create task assignments in the task inbox
+- Officers see pending tasks from workflow pause points in their inbox
+- Task completion triggers workflow resume
+
+## [Day 4] 2026-04-15 — Real Workflow System (PR #4)
 
 ### Added
 - 3 workflow templates: citizen_complaint (confidence branching), construction_permit (3 parallel approvals), default (single officer review)

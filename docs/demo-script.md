@@ -115,7 +115,32 @@
 
 ---
 
-## Scene 5: AI Chatbot (3:45–4:15)
+## Scene 5: Workflow Approval (3:45–4:30) ⭐
+
+**Action:** Show a document in `waiting_review` status and approve it
+
+**Script:**
+> "DocRoute doesn't just automate — it knows when to pause and ask a human. Let me show you the approval workflow."
+
+**Show:**
+1. Click **Workflows tab** — show pending review badge (number of docs waiting)
+2. Click into a document with `waiting_review` status (purple badge)
+3. Show the **workflow visualization** — highlight the paused node (glowing)
+4. Show the **action panel** — purple bar with Approve / Reject buttons
+5. Click **Approve** — workflow resumes automatically
+6. Watch SSE update push the status change in real-time
+7. Document moves to `completed` status
+
+**Key talking point:**
+> "This citizen complaint was processed by AI — OCR, classification, routing, summarization — all automatic. But at the review node, the workflow PAUSED. The officer sees this in their task inbox, reviews the AI summary against the original document, and approves. The workflow resumes and completes.
+>
+> For construction permits, it's even more powerful — the workflow forks into 3 parallel reviews: Zoning, Fire Safety, and Environmental. All three officers must approve before the permit proceeds. This is real workflow orchestration, not just automation."
+
+**Quick show:** Task inbox — click a task, auto-navigate to the document
+
+---
+
+## Scene 6: AI Chatbot (4:30–4:45)
 
 **Action:** Open the AI chat floating panel
 
@@ -132,7 +157,7 @@
 
 ---
 
-## Scene 6: Close (4:15–5:00)
+## Scene 7: Close (4:45–5:00)
 
 **Show:** Dashboard with all stats updated after the live uploads
 
@@ -143,8 +168,9 @@
 > ✅ **Intelligent Classification** — 7 document types, 4 security levels, confidence scoring
 > ✅ **Auto-Routing** — Rule-based department assignment
 > ✅ **AI Summarization** — Structured Vietnamese summaries
-> ✅ **Cross-Dept Collaboration** — Consultation workflow with AI briefings
-> ✅ **Real-time Tracking** — Visual workflow execution, live dashboard
+> ✅ **Cross-Dept Collaboration** — Parallel approvals, consultation workflow with AI briefings
+> ✅ **Human-in-the-Loop** — Officers approve/reject/escalate via task inbox
+> ✅ **Real-time Tracking** — Visual workflow execution, live SSE updates, dashboard
 > ✅ **Centralized Indexing** — Searchable document repository
 > ✅ **Access Control** — 4-level classification with RBAC enforcement
 >

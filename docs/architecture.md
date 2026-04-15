@@ -33,7 +33,9 @@
                    +-------------+
 ```
 
-## AI Pipeline Flow
+## Workflow-Driven Pipeline (Day 4)
+
+The pipeline is **workflow-driven** — each document type has its own workflow template with different paths. The engine recursively dispatches nodes, evaluates conditions, and handles parallel gateways.
 
 ```
 Citizen submits document (PDF / scanned image)
@@ -42,38 +44,56 @@ Citizen submits document (PDF / scanned image)
 [1. UPLOAD] -- REST POST /docroute/upload (multipart)
     |
     v
-[2. OCR] -- qwen3.5-plus vision reads document -> extracts Vietnamese text
+[2. SELECT WORKFLOW] -- Match document to template (citizen_complaint, construction_permit, or default)
     |
     v
-[3. MEMORIX BOOST] -- Query institutional memory for past corrections
+[3. OCR] -- qwen3.5-plus vision reads document -> extracts Vietnamese text
+    |
+    v
+[4. MEMORIX BOOST] -- Query institutional memory for past corrections
     |                  Inject correction context into classification prompt
     v
-[4. CLASSIFY] -- qwen3.5-plus -> document type + security level + confidence
+[5. CLASSIFY] -- qwen3.5-plus -> document type + security level + confidence
     |
     v
-[5. ROUTE] -- Condition routing -> target department based on rules table
-    |           +-- land_use_request -> Phong Tai nguyen & Moi truong
-    |           +-- citizen_complaint -> Phong Tiep cong dan
-    |           +-- business_license -> Phong Dang ky Kinh doanh
-    |           +-- construction_permit -> Phong Quan ly Do thi
-    |           +-- tax_inquiry -> Chi cuc Thue
-    |           +-- legal_petition -> Phong Tu phap
-    |           +-- general_inquiry -> Van phong UBND
+[6. CONDITION BRANCH] -- Evaluate workflow conditions
+    |                     citizen_complaint: confidence > 80%? -> auto-path vs manual review
+    |                     construction_permit: -> fork to 3 parallel approvals
+    |                     default: -> single officer review
     v
-[6. SUMMARIZE] -- qwen3.5-plus -> structured Vietnamese summary
+[7. ROUTE] -- Rule-based department assignment
+    |           +-- land_use_request -> Phòng Tài nguyên & Môi trường
+    |           +-- citizen_complaint -> Phòng Tiếp công dân
+    |           +-- business_license -> Phòng Đăng ký Kinh doanh
+    |           +-- construction_permit -> Phòng Quản lý Đô thị
+    |           +-- tax_inquiry -> Chi cục Thuế
+    |           +-- legal_petition -> Phòng Tư pháp
+    |           +-- general_inquiry -> Văn phòng UBND
+    v
+[8. SUMMARIZE] -- qwen3.5-plus -> structured Vietnamese summary
     |
     v
-[7. MEMORIX STORE] -- Save to institutional memory for future learning
+[9. HUMAN REVIEW] -- Workflow PAUSES at review node
+    |                  Officer sees task in inbox
+    |                  Actions: approve / reject / escalate
+    |                  Parallel gateway: multiple officers review simultaneously
+    v
+[10. MEMORIX STORE] -- Save to institutional memory for future learning
     |
     v
-[8. UPDATE RECORD] -- Appears in department kanban board
+[11. NOTIFY] -- Alert assigned department, update kanban board
     |
     v
-[9. OFFICER REVIEW] -- Officer reviews AI summary + original document
-    |                   Can CORRECT classification -> system LEARNS
-    v
-[10. RESPOND] -- Approval workflow -> response issued
+[12. COMPLETE] -- Status -> completed (or escalated/rejected)
 ```
+
+### 3 Workflow Templates
+
+| Template | Document Type | Flow |
+|----------|--------------|------|
+| **citizen_complaint** | Complaints | OCR → Classify → *if confidence > 80%: auto-route, else: manual review* → Summarize → Store |
+| **construction_permit** | Permits | OCR → Classify → Route → *fork: Zoning + Fire + Environmental reviews (parallel)* → *join* → Summarize → Store |
+| **default** | All others | OCR → Classify → Route → Summarize → *single officer review* → Store |
 
 ## The Three Pillars
 
@@ -95,7 +115,11 @@ Citizen submits document (PDF / scanned image)
 - Visual workflow builder with drag-and-drop canvas
 - 9 DocRoute-specific AI node types
 - 13 infrastructure nodes (condition, parallel, wait, timer, etc.)
-- 3 pre-built workflows for different document types
+- 3 pre-built workflow templates: citizen_complaint, construction_permit, default
+- Human-in-the-loop: workflow pauses at review nodes, officers approve/reject/escalate
+- Condition branching: AI confidence > 80% auto-path vs manual review
+- Parallel gateway: fork to multiple simultaneous department reviews, join when all complete
+- Task inbox: workflow human nodes create task assignments for officers
 - Government IT teams can customize workflows without code
 - Handles 3,000+ monthly cases per province
 
@@ -134,7 +158,14 @@ All objects get automatic: table view, kanban board, inline editing, filters, se
 | GET | /docroute/documents/:id/file | JWT | Download original file |
 | GET | /docroute/documents/:id/similar | JWT | Similar cases from Memorix |
 | POST | /docroute/documents/:id/correct | JWT | Officer correction -> Memorix learns |
+| POST | /docroute/documents/:id/action | JWT | Approve/reject/escalate document |
+| GET | /docroute/pending-reviews | JWT | Officer pending task queue |
+| GET | /docroute/events | JWT | SSE real-time workflow updates |
 | GET | /docroute/routing-rules | JWT | List routing rules |
+| GET | /docroute/stats | JWT | Dashboard statistics (totals, breakdowns) |
+| GET | /docroute/memorix-graph | JWT | Knowledge graph visualization data |
+| GET | /docroute/workflows | JWT | Active DuraDX workflow definitions |
+| POST | /docroute/reprocess-stuck | JWT | Recover stuck documents |
 
 ## Deployment
 

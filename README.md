@@ -59,6 +59,16 @@ All objects get automatic table view, kanban board, inline editing, filters, glo
 - **OfficerCorrection** -- AI learning audit trail
 - **DocumentRoutingRule** -- Configurable routing with approval requirements
 
+## Workflow Templates (3 pre-built)
+
+| Template | Trigger | Key Feature |
+|----------|---------|-------------|
+| **citizen_complaint** | Confidence branching | >80% auto-path vs manual review |
+| **construction_permit** | Parallel gateway | 3 simultaneous approvals (Zoning, Fire, Environmental) |
+| **default** | Single review | One officer approve/reject/escalate |
+
+All workflows support **human-in-the-loop**: execution pauses at review nodes, officers approve/reject/escalate, workflow resumes automatically. Real-time SSE updates push status changes to the frontend.
+
 ## API Endpoints
 
 | Method | Path | Description |
@@ -66,9 +76,16 @@ All objects get automatic table view, kanban board, inline editing, filters, glo
 | POST | /docroute/upload | Upload document for AI processing |
 | GET | /docroute/documents | List documents (filterable) |
 | GET | /docroute/documents/:id | Get document + AI results |
+| GET | /docroute/documents/:id/file | Download original file |
 | GET | /docroute/documents/:id/similar | Similar cases (Memorix) |
 | POST | /docroute/documents/:id/correct | Officer correction -> AI learns |
+| POST | /docroute/documents/:id/action | Approve/reject/escalate document |
+| GET | /docroute/pending-reviews | Officer pending task queue |
+| GET | /docroute/events | SSE real-time workflow updates |
 | GET | /docroute/routing-rules | List routing rules |
+| GET | /docroute/stats | Dashboard statistics |
+| GET | /docroute/memorix-graph | Knowledge graph visualization |
+| GET | /docroute/workflows | Active DuraDX workflows |
 
 ## DuraDX Workflow Nodes (9 custom)
 
@@ -84,12 +101,19 @@ All objects get automatic table view, kanban board, inline editing, filters, glo
 | Store in Memory | action | Save to institutional memory |
 | Notify Department | action | Alert assigned department |
 
+## Document Statuses
+
+`pending` → `processing` → `waiting_review` → `approved` / `rejected` / `escalated` → `completed`
+
+Failed documents get `failed` status with error details.
+
 ## Docs
 
 - [Architecture](docs/architecture.md) -- System design + data flow
 - [Deployment](docs/deployment.md) -- Server setup + deploy commands
 - [Demo Script](docs/demo-script.md) -- Video demo + pitch script
 - [Workflows](docs/workflows.md) -- DuraDX workflow definitions
+- [DevPost Submission](docs/devpost-submission.md) -- Hackathon submission
 - [Plan](docs/plan.md) -- Implementation plan
 - [Track Brief](docs/track-brief.md) -- Public Sector challenge details
 
