@@ -129,7 +129,9 @@ export default function InboxPage() {
   const modules = Array.from(new Set(tasks.map(t => t.moduleName).filter(Boolean))) as string[]
 
   const handleRowClick = (task: TaskNode) => {
-    if (task.recordId && task.objectName) {
+    if (task.moduleName === 'docroute' && task.recordId) {
+      navigate(`/docroute?doc=${task.recordId}`)
+    } else if (task.recordId && task.objectName) {
       navigate(`/object/${task.objectName}/${task.recordId}`)
     }
   }
