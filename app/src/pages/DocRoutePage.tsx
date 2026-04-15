@@ -189,30 +189,60 @@ const nodeTypes = { workflowStep: WorkflowStepNode }
 // ─── Custom React Flow Node for Memorix Graph ─────────────
 
 function MemorixDocNode({ data }: { data: any }) {
+  const size = data.size || 28
   return (
     <div style={{
-      width: data.size || 24, height: data.size || 24, borderRadius: '50%',
-      background: data.color || '#6366f1', border: '2px solid white',
-      boxShadow: '0 1px 4px #0002', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      cursor: 'default',
-    }}>
+      width: size, height: size, borderRadius: '50%',
+      background: `radial-gradient(circle at 35% 35%, ${data.color || '#6366f1'}cc, ${data.color || '#6366f1'})`,
+      border: '2px solid rgba(255,255,255,0.3)',
+      boxShadow: `0 2px 8px ${data.color || '#6366f1'}44, 0 0 0 3px ${data.color || '#6366f1'}11`,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      cursor: 'grab', transition: 'box-shadow 0.2s, transform 0.2s',
+    }}
+    onMouseEnter={e => { e.currentTarget.style.boxShadow = `0 4px 16px ${data.color || '#6366f1'}66, 0 0 0 5px ${data.color || '#6366f1'}22`; e.currentTarget.style.transform = 'scale(1.15)' }}
+    onMouseLeave={e => { e.currentTarget.style.boxShadow = `0 2px 8px ${data.color || '#6366f1'}44, 0 0 0 3px ${data.color || '#6366f1'}11`; e.currentTarget.style.transform = 'scale(1)' }}
+    >
       <Handle type="target" position={Position.Top} style={{ opacity: 0, width: 1, height: 1 }} />
       <Handle type="source" position={Position.Bottom} style={{ opacity: 0, width: 1, height: 1 }} />
+      {data.tooltip && (
+        <div style={{
+          position: 'absolute', top: size + 4, left: '50%', transform: 'translateX(-50%)',
+          fontSize: 8, color: '#94a3b8', whiteSpace: 'nowrap', pointerEvents: 'none',
+          maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'center',
+        }}>{data.tooltip}</div>
+      )}
     </div>
   )
 }
 
 function MemorixLabelNode({ data }: { data: any }) {
+  const isLarge = data.variant === 'large'
   return (
     <div style={{
-      padding: '6px 12px', borderRadius: 8, background: data.color + '18',
+      padding: isLarge ? '10px 18px' : '6px 14px', borderRadius: isLarge ? 12 : 8,
+      background: `linear-gradient(135deg, ${data.color}22, ${data.color}0a)`,
       border: `2px solid ${data.color || '#3b82f6'}`,
-      boxShadow: '0 2px 8px #0001', textAlign: 'center', minWidth: 60,
-    }}>
+      boxShadow: `0 2px 12px ${data.color}15`,
+      textAlign: 'center', minWidth: isLarge ? 90 : 60,
+      cursor: 'grab', transition: 'box-shadow 0.2s, transform 0.2s',
+      backdropFilter: 'blur(8px)',
+    }}
+    onMouseEnter={e => { e.currentTarget.style.boxShadow = `0 4px 20px ${data.color}33`; e.currentTarget.style.transform = 'scale(1.05)' }}
+    onMouseLeave={e => { e.currentTarget.style.boxShadow = `0 2px 12px ${data.color}15`; e.currentTarget.style.transform = 'scale(1)' }}
+    >
       <Handle type="target" position={Position.Top} style={{ opacity: 0, width: 1, height: 1 }} />
-      <div style={{ fontSize: 11, fontWeight: 600, color: data.color }}>{data.label}</div>
-      {data.subtitle && <div style={{ fontSize: 9, color: '#64748b', marginTop: 1 }}>{data.subtitle}</div>}
       <Handle type="source" position={Position.Bottom} style={{ opacity: 0, width: 1, height: 1 }} />
+      <Handle type="target" position={Position.Left} id="left" style={{ opacity: 0, width: 1, height: 1 }} />
+      <Handle type="source" position={Position.Right} id="right" style={{ opacity: 0, width: 1, height: 1 }} />
+      <div style={{ fontSize: isLarge ? 13 : 11, fontWeight: 700, color: data.color, letterSpacing: '-0.01em' }}>{data.label}</div>
+      {data.subtitle && <div style={{ fontSize: 9, color: '#94a3b8', marginTop: 2, fontWeight: 500 }}>{data.subtitle}</div>}
+      {data.badge != null && (
+        <div style={{
+          position: 'absolute', top: -6, right: -6, fontSize: 9, fontWeight: 700,
+          background: data.color, color: '#fff', borderRadius: 10, padding: '1px 6px',
+          boxShadow: `0 1px 4px ${data.color}44`,
+        }}>{data.badge}</div>
+      )}
     </div>
   )
 }
@@ -272,7 +302,7 @@ function TypeDistributionChart({ stats }: { stats: DashboardStats | null }) {
         <PieChart>
           <Pie data={data} cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={3}
             dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-            labelLine={{ stroke: '#94a3b8' }} style={{ fontSize: 10 }}>
+            labelLine={{ stroke: '#94a3b8' }} style={{ fontSize: 10 }} isAnimationActive={false}>
             {data.map((d, i) => <Cell key={i} fill={d.fill} />)}
           </Pie>
           <Tooltip formatter={(v: number) => [v, 'Tài liệu']} />
@@ -385,50 +415,99 @@ function MemorixGraphView({ graph }: { graph: MemorixGraph | null }) {
 
     const rfNodes: Node[] = []
 
-    // Departments in a row at top
+    // Build edge lookup: which doc_type connects to which department
+    const typeToDeptsMap: Record<string, string[]> = {}
+    const docToTypeMap: Record<string, string> = {}
+    graph.edges.forEach(e => {
+      if (e.label === 'routed_to') {
+        if (!typeToDeptsMap[e.source]) typeToDeptsMap[e.source] = []
+        typeToDeptsMap[e.source].push(e.target)
+      }
+      if (e.label === 'classified_as') {
+        docToTypeMap[e.source] = e.target
+      }
+    })
+
+    // Count docs per type for sizing
+    const docsPerType: Record<string, number> = {}
+    docNodes.forEach(n => {
+      const t = docToTypeMap[n.id]
+      if (t) docsPerType[t] = (docsPerType[t] || 0) + 1
+    })
+
+    // Layout: radial with departments on outer ring, types in middle ring, docs clustered near their type
+    const cx = 450, cy = 280
+    const deptRadius = 240, typeRadius = 130
+
+    // Departments in outer arc (top half)
     deptNodes.forEach((n, i) => {
+      const angle = -Math.PI / 2 + (Math.PI * (i + 0.5)) / Math.max(deptNodes.length, 1) - Math.PI * 0.25
       rfNodes.push({
         id: n.id, type: 'labelNode',
-        position: { x: i * 150, y: 0 },
-        data: { label: n.label, color: n.color || '#3b82f6', subtitle: 'Phòng ban' },
+        position: { x: cx + Math.cos(angle) * deptRadius - 50, y: cy + Math.sin(angle) * deptRadius - 15 },
+        data: { label: n.label, color: n.color || '#3b82f6', subtitle: 'Phòng ban', variant: 'large' },
       })
     })
 
-    // Doc types in a row below
+    // Doc types in middle ring
     typeNodes.forEach((n, i) => {
+      const angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(typeNodes.length, 1)
+      const count = docsPerType[n.id] || 0
       rfNodes.push({
         id: n.id, type: 'labelNode',
-        position: { x: 30 + i * 140, y: 120 },
-        data: { label: n.label, color: n.color || '#6366f1', subtitle: 'Loại' },
+        position: { x: cx + Math.cos(angle) * typeRadius - 40, y: cy + Math.sin(angle) * typeRadius - 12 },
+        data: { label: n.label, color: n.color || '#6366f1', subtitle: `${count} tài liệu`, badge: count || undefined },
       })
     })
 
-    // Documents scattered below
+    // Documents clustered near their type node with jitter
+    const typePositions: Record<string, { x: number; y: number }> = {}
+    rfNodes.forEach(n => {
+      if (typeNodes.find(t => t.id === n.id)) {
+        typePositions[n.id] = n.position
+      }
+    })
+    const seeded = (i: number) => Math.sin(i * 127.1 + 311.7) * 0.5 + 0.5 // deterministic pseudo-random
     docNodes.forEach((n, i) => {
-      const col = i % 8
-      const row = Math.floor(i / 8)
+      const typeId = docToTypeMap[n.id]
+      const anchor = typeId && typePositions[typeId]
+        ? typePositions[typeId]
+        : { x: cx - 10 + seeded(i) * 200, y: cy + 160 + seeded(i + 50) * 80 }
+      const angle = seeded(i * 3) * Math.PI * 2
+      const dist = 45 + seeded(i * 7) * 35
       rfNodes.push({
         id: n.id, type: 'docNode',
-        position: { x: 20 + col * 90, y: 250 + row * 50 },
-        data: { label: n.label, color: n.color || '#6366f1', size: 20 },
+        position: { x: anchor.x + Math.cos(angle) * dist, y: anchor.y + Math.sin(angle) * dist },
+        data: { label: n.label, color: n.color || '#6366f1', size: 14 + seeded(i * 11) * 12, tooltip: n.label },
       })
     })
 
-    // Corrections
+    // Corrections near bottom-right
     corrNodes.forEach((n, i) => {
       rfNodes.push({
         id: n.id, type: 'labelNode',
-        position: { x: 800 + (i % 2) * 150, y: 250 + Math.floor(i / 2) * 60 },
-        data: { label: n.label || 'Correction', color: '#f59e0b', subtitle: 'Sửa' },
+        position: { x: cx + 280 + (i % 2) * 130, y: cy + 80 + Math.floor(i / 2) * 70 },
+        data: { label: n.label || 'Chỉnh sửa', color: '#f59e0b', subtitle: 'Đã sửa' },
       })
     })
 
+    const edgeColors: Record<string, string> = {
+      corrected_to: '#f59e0b', routed_to: '#3b82f6', classified_as: '#8b5cf6',
+      has_memory: '#ec4899', belongs_to: '#22c55e',
+    }
     const rfEdges: Edge[] = graph.edges.map((e, i) => ({
       id: `edge-${i}`, source: e.source, target: e.target,
+      label: e.label === 'corrected_to' ? '✏️ sửa' : e.label === 'routed_to' ? '→' : undefined,
+      labelStyle: { fontSize: 9, fill: '#94a3b8', fontWeight: 500 },
+      labelBgStyle: { fill: 'var(--bg-card)', fillOpacity: 0.85 },
+      labelBgPadding: [4, 6] as [number, number],
+      labelBgBorderRadius: 4,
+      type: 'default',
       style: {
-        stroke: e.label === 'corrected_to' ? '#f59e0b' : e.label === 'routed_to' ? '#3b82f6' : '#e2e8f0',
-        strokeWidth: e.label === 'corrected_to' ? 2 : 1,
+        stroke: edgeColors[e.label] || '#475569',
+        strokeWidth: e.label === 'corrected_to' ? 2.5 : e.label === 'routed_to' ? 1.8 : 1,
         strokeDasharray: e.label === 'corrected_to' ? '6,3' : undefined,
+        opacity: e.label === 'classified_as' ? 0.4 : 0.7,
       },
       animated: e.label === 'corrected_to',
     }))
@@ -446,15 +525,18 @@ function MemorixGraphView({ graph }: { graph: MemorixGraph | null }) {
   }
 
   return (
-    <div style={{ height: 450, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}>
+    <div style={{ height: 500, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)',
+      background: 'linear-gradient(180deg, var(--bg-card) 0%, var(--bg) 100%)' }}>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={memorixNodeTypes}
-        fitView fitViewOptions={{ padding: 0.2 }}
+        fitView fitViewOptions={{ padding: 0.3 }}
         nodesDraggable={true} nodesConnectable={false}
-        minZoom={0.3} maxZoom={2}
+        minZoom={0.2} maxZoom={3}
         proOptions={{ hideAttribution: true }}>
-        <Background color="#f1f5f9" gap={24} />
-        <Controls showInteractive={false} />
-        <MiniMap nodeColor={(n) => n.data?.color || '#94a3b8'} style={{ borderRadius: 8 }} />
+        <Background color="var(--border)" gap={32} size={1} />
+        <Controls showInteractive={false} style={{ borderRadius: 8, overflow: 'hidden' }} />
+        <MiniMap nodeColor={(n) => n.data?.color || '#94a3b8'}
+          style={{ borderRadius: 8, opacity: 0.85 }}
+          maskColor="rgba(0,0,0,0.15)" />
       </ReactFlow>
     </div>
   )

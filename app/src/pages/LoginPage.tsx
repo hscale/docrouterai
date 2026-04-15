@@ -134,8 +134,8 @@ function downloadQr() {
 export default function LoginPage() {
   const { login, googleLogin } = useAuth()
   const { t } = useLocale()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('admin@docroute.demo')
+  const [password, setPassword] = useState('Admin123!')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const googleBtnRef = useRef<HTMLDivElement>(null)
@@ -219,6 +219,9 @@ export default function LoginPage() {
         </div>
         <h1>Đăng nhập</h1>
         <p className="auth-subtitle">Hệ thống xử lý tài liệu thông minh</p>
+        <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 13, color: '#0c4a6e' }}>
+          <strong>Demo:</strong> admin@docroute.demo / Admin123!
+        </div>
         {error && <div className="error-msg">{error}</div>}
 
         <div ref={googleBtnRef} style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }} />
