@@ -50,11 +50,15 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/docroute/routing-rules", h.handleRoutingRules)
 	r.Post("/docroute/documents/{id}/correct", h.handleCorrection)
 	r.Get("/docroute/documents/{id}/similar", h.handleSimilar)
-	// New: stats, memorix graph, workflows
+	// Stats, memorix graph, workflows
 	r.Get("/docroute/stats", h.handleStats)
 	r.Get("/docroute/memorix-graph", h.handleMemorixGraph)
 	r.Get("/docroute/workflows", h.handleWorkflows)
 	r.Post("/docroute/reprocess-stuck", h.handleReprocessStuck)
+	// Workflow actions — officer approve/reject/escalate
+	r.Post("/docroute/documents/{id}/action", h.handleAction)
+	r.Get("/docroute/pending-reviews", h.handlePendingReviews)
+	r.Get("/docroute/events", h.handleSSE)
 }
 
 // handleUpload accepts a file upload and starts AI processing.
@@ -522,5 +526,209 @@ func (h *Handler) handleReprocessStuck(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(2 * time.Second)
 		}()
 		time.Sleep(500 * time.Millisecond) // stagger goroutine launches
+	}
+}
+
+// handleAction processes an officer's action (approve/reject/escalate) on a document.
+func (h *Handler) handleAction(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	doc, err := h.store.GetDocument(r.Context(), id)
+	if err != nil {
+		http.Error(w, `{"error":"document not found"}`, http.StatusNotFound)
+		return
+	}
+
+	if doc.Status != "waiting_review" {
+		http.Error(w, fmt.Sprintf(`{"error":"document is not waiting for review (status=%s)"}`, doc.Status), http.StatusBadRequest)
+		return
+	}
+
+	var req ActionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+
+	validActions := map[string]bool{"approve": true, "reject": true, "escalate": true}
+	if !validActions[req.Action] {
+		http.Error(w, `{"error":"action must be approve, reject, or escalate"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Record the action in workflow history
+	if doc.WorkflowExec != nil {
+		doc.WorkflowExec.ActionHistory = append(doc.WorkflowExec.ActionHistory, WorkflowAction{
+			NodeID:    req.NodeID,
+			Action:    req.Action,
+			Note:      req.Note,
+			Timestamp: time.Now(),
+		})
+	}
+
+	// Resume the pipeline in background
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if err := h.pipeline.ResumeAfterAction(ctx, doc, req); err != nil {
+			log.Printf("DocRoute: resume after action failed for %s: %v", doc.ID, err)
+		}
+	}()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"document":     doc,
+		"action":       req.Action,
+		"node_id":      req.NodeID,
+		"message":      fmt.Sprintf("Action '%s' applied, workflow resuming", req.Action),
+	})
+}
+
+// handlePendingReviews returns documents waiting for officer review.
+func (h *Handler) handlePendingReviews(w http.ResponseWriter, r *http.Request) {
+	wsID := auth.WorkspaceIDFromCtx(r.Context())
+	if wsID == "" {
+		http.Error(w, `{"error":"workspace context required"}`, http.StatusUnauthorized)
+		return
+	}
+
+	docs, err := h.store.ListDocuments(r.Context(), wsID, "", "waiting_review")
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		return
+	}
+	if docs == nil {
+		docs = []DocumentProcessing{}
+	}
+
+	// Build a summary of pending tasks
+	type PendingTask struct {
+		DocumentID   string `json:"document_id"`
+		FileName     string `json:"file_name"`
+		DocumentType string `json:"document_type"`
+		Department   string `json:"assigned_department"`
+		WaitingAt    string `json:"waiting_at"`     // node label
+		WaitingNode  string `json:"waiting_node"`   // node ID
+		Options      []string `json:"action_options"`
+		CreatedAt    string `json:"created_at"`
+		WaitDuration string `json:"wait_duration"`
+	}
+
+	var tasks []PendingTask
+	for _, doc := range docs {
+		task := PendingTask{
+			DocumentID:   doc.ID,
+			FileName:     doc.FileName,
+			DocumentType: doc.DocumentType,
+			Department:   doc.AssignedDepartment,
+			CreatedAt:    doc.CreatedAt.Format(time.RFC3339),
+			WaitDuration: time.Since(doc.UpdatedAt).Round(time.Second).String(),
+		}
+
+		// Find the waiting node(s)
+		if doc.WorkflowExec != nil {
+			for _, n := range doc.WorkflowExec.Nodes {
+				if n.Status == "waiting" {
+					task.WaitingAt = n.Label
+					task.WaitingNode = n.ID
+					task.Options = n.ActionOptions
+					break
+				}
+			}
+		}
+
+		tasks = append(tasks, task)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"pending_tasks": tasks,
+		"total":         len(tasks),
+	})
+}
+
+// handleSSE streams Server-Sent Events for real-time workflow updates.
+func (h *Handler) handleSSE(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, `{"error":"streaming not supported"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+
+	wsID := auth.WorkspaceIDFromCtx(r.Context())
+
+	// Send initial state
+	docs, _ := h.store.ListDocuments(r.Context(), wsID, "", "")
+	if docs == nil {
+		docs = []DocumentProcessing{}
+	}
+	initialData, _ := json.Marshal(map[string]any{
+		"type":      "initial",
+		"documents": docs,
+		"total":     len(docs),
+	})
+	fmt.Fprintf(w, "data: %s\n\n", initialData)
+	flusher.Flush()
+
+	// Poll for changes every 2 seconds
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	lastStatus := make(map[string]string)
+	for _, doc := range docs {
+		lastStatus[doc.ID] = doc.Status
+		if doc.WorkflowExec != nil {
+			lastStatus[doc.ID] += ":" + doc.WorkflowExec.CurrentNode
+		}
+	}
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+			docs, err := h.store.ListDocuments(r.Context(), wsID, "", "")
+			if err != nil {
+				continue
+			}
+			if docs == nil {
+				docs = []DocumentProcessing{}
+			}
+
+			// Detect changes
+			var changed []DocumentProcessing
+			for _, doc := range docs {
+				currentKey := doc.Status
+				if doc.WorkflowExec != nil {
+					currentKey += ":" + doc.WorkflowExec.CurrentNode
+					// Also include node statuses for fine-grained detection
+					for _, n := range doc.WorkflowExec.Nodes {
+						currentKey += ":" + n.Status
+					}
+				}
+				if prev, ok := lastStatus[doc.ID]; !ok || prev != currentKey {
+					changed = append(changed, doc)
+					lastStatus[doc.ID] = currentKey
+				}
+			}
+
+			if len(changed) > 0 {
+				updateData, _ := json.Marshal(map[string]any{
+					"type":      "update",
+					"documents": changed,
+					"total":     len(docs),
+				})
+				fmt.Fprintf(w, "data: %s\n\n", updateData)
+				flusher.Flush()
+			}
+
+			// Send heartbeat every cycle to keep connection alive
+			fmt.Fprintf(w, ": heartbeat\n\n")
+			flusher.Flush()
+		}
 	}
 }

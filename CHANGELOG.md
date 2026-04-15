@@ -1,5 +1,31 @@
 # Changelog
 
+## [Day 4] 2026-04-15 — Real Workflow System
+
+### Added
+- 3 workflow templates: citizen_complaint (confidence branching), construction_permit (3 parallel approvals), default (single officer review)
+- Human-in-the-loop: workflow pauses at review nodes, officers approve/reject/escalate
+- Condition nodes: AI confidence > 80% routes to auto-path vs manual review
+- Parallel gateway: construction permits fork to Zoning + Fire + Environmental reviews simultaneously
+- POST /docroute/documents/{id}/action — officer approve/reject/escalate endpoint
+- GET /docroute/pending-reviews — officer pending task queue
+- GET /docroute/events — SSE real-time workflow updates
+- New document statuses: waiting_review, approved, rejected, escalated
+- Purple action panel with approve/reject buttons in frontend
+- Pending review badge on Workflows tab
+- Edge labels on workflow visualization (Duyệt/Từ chối, Có/Không)
+
+### Changed
+- pipeline.go: rewritten from linear 5-step to recursive workflow-driven execution
+- WorkflowNode: added action_required, action_options fields
+- WorkflowEdge: added label field for condition branches
+- WorkflowExecution: added action_history for audit trail
+- Database: updated CHECK constraint to allow new statuses
+
+### Fixed
+- DB CHECK constraint silently blocking new status values (waiting_review etc.)
+- Missing error logging on UpdateDocument calls in pipeline
+
 ## 2026-04-14 -- E2E Fixes + Recovery (Day 3)
 
 12 files modified, 18 new files, 731 insertions, 146 deletions

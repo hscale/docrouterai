@@ -2,6 +2,16 @@ package docroute
 
 import "time"
 
+// Document statuses:
+//   - pending: just uploaded, not yet processed
+//   - processing: AI pipeline is running
+//   - waiting_review: paused at a human node, waiting for officer action
+//   - approved: officer approved, workflow continuing or completed
+//   - rejected: officer rejected
+//   - escalated: officer escalated to higher authority
+//   - completed: workflow finished successfully
+//   - failed: pipeline error
+
 // DocumentProcessing represents a document in the AI processing pipeline.
 type DocumentProcessing struct {
 	ID                 string           `json:"id"`
@@ -20,6 +30,12 @@ type DocumentProcessing struct {
 	ProcessingSteps    []ProcessingStep `json:"processing_steps"`
 	ErrorMessage       string            `json:"error_message,omitempty"`
 	WorkflowExec       *WorkflowExecution `json:"workflow_execution,omitempty"`
+	// Workflow action fields — set when an officer acts on the document
+	CurrentNodeID      string           `json:"current_node_id,omitempty"`
+	ActionType         string           `json:"action_type,omitempty"`   // approve, reject, escalate
+	ActionBy           string           `json:"action_by,omitempty"`
+	ActionAt           *time.Time       `json:"action_at,omitempty"`
+	ActionNote         string           `json:"action_note,omitempty"`
 	CreatedAt          time.Time         `json:"created_at"`
 	UpdatedAt          time.Time         `json:"updated_at"`
 	CompletedAt        *time.Time        `json:"completed_at,omitempty"`
@@ -124,16 +140,28 @@ type WorkflowExecution struct {
 	Edges        []WorkflowEdge `json:"edges,omitempty"`
 	CurrentNode  string         `json:"current_node,omitempty"`
 	Status       string         `json:"status,omitempty"` // running, completed, failed
+	// Action tracking (stored in JSON, no DDL needed)
+	ActionHistory []WorkflowAction `json:"action_history,omitempty"`
+}
+
+// WorkflowAction records an officer's action on a workflow node.
+type WorkflowAction struct {
+	NodeID    string    `json:"node_id"`
+	Action    string    `json:"action"`     // approve, reject, escalate
+	Note      string    `json:"note,omitempty"`
+	Timestamp time.Time `json:"timestamp"`
 }
 
 // WorkflowNode is a single node in the workflow execution graph.
 type WorkflowNode struct {
-	ID       string `json:"id"`
-	Type     string `json:"type"`
-	Label    string `json:"label"`
-	Status   string `json:"status"` // pending, running, completed, failed, skipped
-	Duration string `json:"duration,omitempty"`
-	Position struct {
+	ID             string   `json:"id"`
+	Type           string   `json:"type"`
+	Label          string   `json:"label"`
+	Status         string   `json:"status"` // pending, running, completed, failed, skipped, waiting
+	Duration       string   `json:"duration,omitempty"`
+	ActionRequired bool     `json:"action_required,omitempty"` // true for human nodes needing officer action
+	ActionOptions  []string `json:"action_options,omitempty"`  // e.g. ["approve","reject","escalate"]
+	Position       struct {
 		X float64 `json:"x"`
 		Y float64 `json:"y"`
 	} `json:"position"`
@@ -144,4 +172,12 @@ type WorkflowEdge struct {
 	ID     string `json:"id"`
 	Source string `json:"source"`
 	Target string `json:"target"`
+	Label  string `json:"label,omitempty"` // edge label for condition branches
+}
+
+// ActionRequest is the payload for officer actions on a document.
+type ActionRequest struct {
+	Action string `json:"action"` // approve, reject, escalate
+	Note   string `json:"note,omitempty"`
+	NodeID string `json:"node_id,omitempty"` // which workflow node the action targets
 }
