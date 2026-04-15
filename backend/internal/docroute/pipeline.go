@@ -284,6 +284,19 @@ func (p *Pipeline) executeParallelGateway(ctx context.Context, doc *DocumentProc
 			log.Printf("DocRoute: ERROR persisting parallel waiting_review for %s: %v", doc.ID, err)
 			return fmt.Errorf("persist parallel waiting_review: %w", err)
 		}
+
+		// Create inbox tasks for each parallel reviewer
+		for _, edge := range outEdges {
+			targetIdx, ok := nodeIndex[edge.Target]
+			if !ok {
+				continue
+			}
+			target := &tmpl.Nodes[targetIdx]
+			if _, err := p.store.CreateHumanTask(ctx, doc.WorkspaceID, doc.ID, target.ID, target.Label, doc.DocumentType, doc.FileName); err != nil {
+				log.Printf("DocRoute: WARNING failed to create inbox task for %s/%s: %v", doc.ID, target.ID, err)
+			}
+		}
+
 		log.Printf("DocRoute: parallel human reviews started for %s — %d reviewers — status=%s", doc.ID, len(outEdges), doc.Status)
 		return nil // paused, waiting for all parallel reviews
 	}
@@ -311,6 +324,11 @@ func (p *Pipeline) executeHumanNode(ctx context.Context, doc *DocumentProcessing
 	if err := p.store.UpdateDocument(ctx, doc); err != nil {
 		log.Printf("DocRoute: ERROR persisting waiting_review for %s: %v", doc.ID, err)
 		return fmt.Errorf("persist waiting_review: %w", err)
+	}
+
+	// Create task in unified inbox so it appears at /tasks?type=workflow_approval
+	if _, err := p.store.CreateHumanTask(ctx, doc.WorkspaceID, doc.ID, node.ID, node.Label, doc.DocumentType, doc.FileName); err != nil {
+		log.Printf("DocRoute: WARNING failed to create inbox task for %s: %v", doc.ID, err)
 	}
 
 	log.Printf("DocRoute: workflow paused at human node %q (%s) for document %s — status=%s",

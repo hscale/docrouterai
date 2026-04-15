@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -426,4 +427,83 @@ func (s *Store) FindMatchingWorkflow(ctx context.Context, workspaceID, documentT
 // NowISO returns current time in ISO format.
 func NowISO() string {
 	return time.Now().UTC().Format(time.RFC3339)
+}
+
+// Pool exposes the underlying pgxpool for direct queries (e.g. task creation).
+func (s *Store) Pool() *pgxpool.Pool {
+	return s.pool
+}
+
+// CreateHumanTask inserts a workflow_human_task + task_assignment so the task
+// appears in the officer's unified inbox at /tasks.
+func (s *Store) CreateHumanTask(ctx context.Context, wsID, docID, nodeID, nodeLabel, docType, fileName string) (string, error) {
+	taskUUID := uuid.New()
+
+	title := fmt.Sprintf("Xét duyệt: %s", nodeLabel)
+	description := fmt.Sprintf("Tài liệu %s (%s) cần được xét duyệt tại bước \"%s\"", fileName, docType, nodeLabel)
+
+	wsUUID, _ := uuid.Parse(wsID)
+	docUUID, _ := uuid.Parse(docID)
+
+	// Insert workflow_human_task (execution_id is nullable for docroute tasks)
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO metadata.workflow_human_task
+			(id, workspace_id, node_id, task_type, title, description, assignee_id, record_id, object_name, status)
+		VALUES ($1, $2, $3, 'approval', $4, $5, $2, $6, 'document_processing', 'pending')
+	`, taskUUID, wsUUID, nodeID, title, description, docUUID)
+	if err != nil {
+		return taskUUID.String(), fmt.Errorf("create workflow_human_task: %w", err)
+	}
+
+	// Insert task_assignment for unified inbox
+	_, err = s.pool.Exec(ctx, `
+		INSERT INTO metadata.task_assignment
+			(workspace_id, assignee_id, source_type, source_id, title, description,
+			 record_id, object_name, module_name, priority, status)
+		VALUES ($1, $1, 'workflow_human_task', $2, $3, $4,
+			$5, 'document_processing', 'docroute', 'normal', 'pending')
+	`, wsUUID, taskUUID, title, description, docUUID)
+	if err != nil {
+		return taskUUID.String(), fmt.Errorf("create task_assignment: %w", err)
+	}
+
+	return taskUUID.String(), nil
+}
+
+// CompleteHumanTask updates workflow_human_task and task_assignment when an officer acts.
+func (s *Store) CompleteHumanTask(ctx context.Context, wsID, docID, nodeID, action, note string) error {
+	wsUUID, _ := uuid.Parse(wsID)
+	docUUID, _ := uuid.Parse(docID)
+
+	status := "approved"
+	if action == "reject" {
+		status = "rejected"
+	}
+
+	decisionJSON := fmt.Sprintf(`{"action":"%s","comment":"%s","timestamp":"%s"}`,
+		action, note, time.Now().UTC().Format(time.RFC3339))
+
+	// Find and update workflow_human_task by record_id + node_id
+	var taskUUID uuid.UUID
+	err := s.pool.QueryRow(ctx, `
+		UPDATE metadata.workflow_human_task
+		SET status = $3, decision = $4::jsonb, completed_at = now()
+		WHERE workspace_id = $1 AND record_id = $2 AND node_id = $5 AND status = 'pending'
+		RETURNING id
+	`, wsUUID, docUUID, status, decisionJSON, nodeID).Scan(&taskUUID)
+	if err != nil {
+		return fmt.Errorf("complete workflow_human_task: %w", err)
+	}
+
+	// Update task_assignment
+	_, err = s.pool.Exec(ctx, `
+		UPDATE metadata.task_assignment
+		SET status = 'completed', completed_at = now()
+		WHERE source_id = $1 AND workspace_id = $2
+	`, taskUUID, wsUUID)
+	if err != nil {
+		return fmt.Errorf("complete task_assignment: %w", err)
+	}
+
+	return nil
 }
