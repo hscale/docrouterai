@@ -5,7 +5,8 @@ import {
   IconClock, IconRefresh, IconFilter, IconCheck, IconX,
   IconEye, IconBrain, IconEdit, IconHistory,
   IconChartBar, IconTopologyRing, IconDatabase, IconActivity,
-  IconBuildingCommunity, IconTimeline, IconArrowRight
+  IconBuildingCommunity, IconTimeline, IconArrowRight,
+  IconAlertTriangle, IconPlayerPlay
 } from '@tabler/icons-react'
 import {
   ReactFlow, Background, Controls, MiniMap, Handle, Position,
@@ -25,12 +26,17 @@ interface ProcessingStep {
 }
 interface WfNode {
   id: string; type: string; label: string; status: string; duration?: string
+  action_required?: boolean; action_options?: string[]
   position: { x: number; y: number }
 }
-interface WfEdge { id: string; source: string; target: string }
+interface WfEdge { id: string; source: string; target: string; label?: string }
+interface WorkflowAction {
+  node_id: string; action: string; note?: string; timestamp: string
+}
 interface WorkflowExecution {
   workflow_id?: string; workflow_name?: string; status?: string
   current_node?: string; nodes?: WfNode[]; edges?: WfEdge[]
+  action_history?: WorkflowAction[]
 }
 interface Document {
   id: string; workspace_id: string; file_name: string; file_path: string
@@ -62,6 +68,10 @@ interface SimilarCase {
   memory_id: string; text: string; score: number; title: string
   topic_key: string; created_at: string; tags: string[]
 }
+interface RoutingRule {
+  id: string; document_type: string; target_department: string
+  security_level: string; priority: number
+}
 
 // ─── Constants ─────────────────────────────────────────────
 
@@ -88,12 +98,13 @@ const STEP_LABELS: Record<string, string> = {
 const WF_NODE_COLORS: Record<string, { bg: string; border: string; text: string }> = {
   completed: { bg: '#dcfce7', border: '#22c55e', text: '#16a34a' },
   running:   { bg: '#fef3c7', border: '#f59e0b', text: '#d97706' },
+  waiting:   { bg: '#ede9fe', border: '#8b5cf6', text: '#6d28d9' },
   failed:    { bg: '#fef2f2', border: '#ef4444', text: '#dc2626' },
   pending:   { bg: '#f1f5f9', border: '#94a3b8', text: '#64748b' },
   skipped:   { bg: '#f8fafc', border: '#cbd5e1', text: '#94a3b8' },
 }
 
-type TabId = 'documents' | 'workflows' | 'memorix' | 'models'
+type TabId = 'documents' | 'workflows' | 'memorix' | 'rules' | 'models'
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const token = await getValidToken()
@@ -110,26 +121,62 @@ async function apiFetch(path: string, options: RequestInit = {}) {
 function WorkflowStepNode({ data }: { data: any }) {
   const sc = WF_NODE_COLORS[data.status] || WF_NODE_COLORS.pending
   const isRunning = data.status === 'running'
+  const isWaiting = data.status === 'waiting'
+  const isHuman = data.nodeType?.startsWith('human.')
+  const isCondition = data.nodeType === 'condition'
+  const isParallel = data.nodeType === 'parallel_gateway'
+  const isDone = data.nodeType === 'done'
+
+  // Diamond shape for conditions, hexagon for parallel, rounded for human
+  const borderRadius = isCondition ? 4 : isParallel ? 4 : isDone ? 20 : 10
+  const transform = isCondition ? 'rotate(45deg)' : undefined
+  const innerTransform = isCondition ? 'rotate(-45deg)' : undefined
+  const minWidth = isCondition ? 80 : isParallel ? 90 : 130
+
   return (
     <div style={{
-      padding: '10px 16px', borderRadius: 10, minWidth: 130, textAlign: 'center',
-      background: sc.bg, border: `2px solid ${sc.border}`,
-      boxShadow: isRunning ? `0 0 12px ${sc.border}60` : '0 1px 3px #0001',
-      animation: isRunning ? 'pulse 2s infinite' : 'none',
+      padding: isCondition ? '14px' : '10px 16px',
+      borderRadius,
+      minWidth,
+      textAlign: 'center',
+      background: sc.bg,
+      border: `2px solid ${sc.border}`,
+      borderStyle: isHuman ? 'dashed' : 'solid',
+      boxShadow: isWaiting ? `0 0 16px ${sc.border}80, 0 0 32px ${sc.border}40` :
+                 isRunning ? `0 0 12px ${sc.border}60` : '0 1px 3px #0001',
+      animation: isWaiting ? 'pulse 1.5s infinite' : isRunning ? 'pulse 2s infinite' : 'none',
       position: 'relative',
+      transform,
     }}>
       <Handle type="target" position={Position.Left} style={{ background: sc.border, width: 8, height: 8 }} />
-      <div style={{ fontSize: 12, fontWeight: 600, color: sc.text, marginBottom: 2 }}>{data.label}</div>
-      <div style={{ fontSize: 9, color: sc.text, opacity: 0.7 }}>
-        {data.status === 'completed' ? (data.duration || 'Done') :
-         data.status === 'running' ? 'Running...' :
-         data.status === 'failed' ? 'Failed' :
-         data.status === 'skipped' ? 'Skipped' : ''}
+      <div style={{ transform: innerTransform }}>
+        {isHuman && <div style={{ fontSize: 8, fontWeight: 700, color: sc.text, opacity: 0.6, marginBottom: 2, textTransform: 'uppercase', letterSpacing: 1 }}>OFFICER</div>}
+        <div style={{ fontSize: isCondition ? 10 : 12, fontWeight: 600, color: sc.text, marginBottom: 2 }}>{data.label}</div>
+        <div style={{ fontSize: 9, color: sc.text, opacity: 0.7 }}>
+          {data.status === 'completed' ? (data.duration || 'Done') :
+           data.status === 'waiting' ? 'Chờ xét duyệt...' :
+           data.status === 'running' ? 'Running...' :
+           data.status === 'failed' ? 'Từ chối' :
+           data.status === 'skipped' ? 'Bỏ qua' : ''}
+        </div>
       </div>
       {data.status === 'completed' && (
         <div style={{ position: 'absolute', top: -6, right: -6, width: 16, height: 16, borderRadius: '50%',
           background: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <IconCheck size={10} color="white" />
+        </div>
+      )}
+      {isWaiting && (
+        <div style={{ position: 'absolute', top: -8, right: -8, width: 20, height: 20, borderRadius: '50%',
+          background: '#8b5cf6', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          animation: 'pulse 1s infinite' }}>
+          <IconAlertTriangle size={11} color="white" />
+        </div>
+      )}
+      {data.status === 'failed' && (
+        <div style={{ position: 'absolute', top: -6, right: -6, width: 16, height: 16, borderRadius: '50%',
+          background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <IconX size={10} color="white" />
         </div>
       )}
       <Handle type="source" position={Position.Right} style={{ background: sc.border, width: 8, height: 8 }} />
@@ -260,23 +307,41 @@ function DepartmentBarChart({ stats }: { stats: DashboardStats | null }) {
 
 // ─── React Flow: Workflow Visualization ────────────────────
 
-function WorkflowFlowView({ execution }: { execution?: WorkflowExecution | null }) {
+function WorkflowFlowView({ execution, onAction }: { execution?: WorkflowExecution | null; onAction?: (nodeId: string, action: string) => void }) {
   const { nodes, edges } = useMemo(() => {
     if (!execution?.nodes?.length) return { nodes: [], edges: [] }
-    const rfNodes: Node[] = execution.nodes.map((n, i) => ({
+    const nodeMap = new Map(execution.nodes.map(n => [n.id, n]))
+    const rfNodes: Node[] = execution.nodes.map((n) => ({
       id: n.id,
       type: 'workflowStep',
-      position: { x: i * 180, y: 0 },
-      data: { label: n.label, status: n.status, duration: n.duration },
-    }))
-    const rfEdges: Edge[] = (execution.edges || []).map(e => ({
-      id: e.id, source: e.source, target: e.target,
-      animated: execution.nodes!.find(n => n.id === e.source)?.status === 'running',
-      style: {
-        stroke: execution.nodes!.find(n => n.id === e.source)?.status === 'completed' ? '#22c55e' : '#cbd5e1',
-        strokeWidth: 2,
+      position: n.position?.x ? { x: n.position.x, y: n.position.y } : { x: 0, y: 0 },
+      data: {
+        label: n.label, status: n.status, duration: n.duration,
+        nodeType: n.type, actionRequired: n.action_required,
+        actionOptions: n.action_options,
       },
     }))
+    const rfEdges: Edge[] = (execution.edges || []).map(e => {
+      const srcNode = nodeMap.get(e.source)
+      const srcCompleted = srcNode?.status === 'completed'
+      const srcRunning = srcNode?.status === 'running'
+      const srcWaiting = srcNode?.status === 'waiting'
+      const isSkippedPath = srcNode?.status === 'skipped'
+      return {
+        id: e.id, source: e.source, target: e.target,
+        label: e.label || undefined,
+        labelStyle: { fontSize: 9, fontWeight: 600, fill: '#64748b' },
+        labelBgStyle: { fill: '#f8fafc', fillOpacity: 0.9 },
+        labelBgPadding: [4, 6] as [number, number],
+        labelBgBorderRadius: 4,
+        animated: srcRunning || srcWaiting,
+        style: {
+          stroke: isSkippedPath ? '#e2e8f0' : srcCompleted ? '#22c55e' : srcWaiting ? '#8b5cf6' : '#cbd5e1',
+          strokeWidth: srcCompleted || srcWaiting ? 2.5 : 2,
+          strokeDasharray: isSkippedPath ? '6,4' : undefined,
+        },
+      }
+    })
     return { nodes: rfNodes, edges: rfEdges }
   }, [execution])
 
@@ -284,19 +349,24 @@ function WorkflowFlowView({ execution }: { execution?: WorkflowExecution | null 
     return (
       <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-light)' }}>
         <IconTimeline size={40} style={{ opacity: 0.3 }} />
-        <p style={{ marginTop: 8, fontSize: 12 }}>Tải lên tài liệu để xem quy trình DuraDX thực thi</p>
+        <p style={{ marginTop: 8, fontSize: 12 }}>Tải lên tài liệu để xem quy trình thực thi</p>
       </div>
     )
   }
 
+  // Calculate height based on vertical spread of nodes
+  const maxY = Math.max(...nodes.map(n => n.position.y)) + 80
+  const height = Math.max(200, Math.min(400, maxY))
+
   return (
-    <div style={{ height: 140, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)' }}>
+    <div style={{ height, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)' }}>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes}
-        fitView fitViewOptions={{ padding: 0.3 }}
-        nodesDraggable={false} nodesConnectable={false} panOnDrag={true} zoomOnScroll={false}
-        minZoom={0.5} maxZoom={1.5}
+        fitView fitViewOptions={{ padding: 0.2 }}
+        nodesDraggable={false} nodesConnectable={false} panOnDrag={true} zoomOnScroll={true}
+        minZoom={0.3} maxZoom={1.5}
         proOptions={{ hideAttribution: true }}>
         <Background color="#e2e8f0" gap={20} />
+        <Controls showInteractive={false} />
       </ReactFlow>
     </div>
   )
@@ -457,6 +527,57 @@ function DataModelsView() {
   )
 }
 
+// ─── Routing Rules View ───────────────────────────────────
+
+function RoutingRulesView({ rules, loading }: { rules: RoutingRule[]; loading: boolean }) {
+  if (loading) {
+    return <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-light)' }}>Đang tải...</div>
+  }
+  if (rules.length === 0) {
+    return (
+      <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-light)' }}>
+        <IconRouter size={40} style={{ opacity: 0.3 }} />
+        <p style={{ marginTop: 10, fontSize: 13 }}>Chưa có quy tắc định tuyến nào.</p>
+      </div>
+    )
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* Header row */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 80px', gap: 12,
+        padding: '8px 16px', fontSize: 11, fontWeight: 700, color: 'var(--text-light)',
+        textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+        <span>Loại tài liệu</span>
+        <span>Phòng ban đích</span>
+        <span>Mức bảo mật</span>
+        <span>Ưu tiên</span>
+      </div>
+      {rules.map(rule => (
+        <div key={rule.id} style={{
+          display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 80px', gap: 12,
+          padding: '12px 16px', borderRadius: 10, alignItems: 'center',
+          background: 'var(--bg-card)', border: '1px solid var(--border)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <DocTypeBadge type={rule.document_type} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <IconBuildingCommunity size={14} color="var(--primary)" />
+            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{rule.target_department}</span>
+          </div>
+          <div>
+            {rule.security_level ? <SecurityBadge level={rule.security_level} /> :
+              <span style={{ fontSize: 11, color: 'var(--text-light)' }}>Tất cả</span>}
+          </div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', textAlign: 'center' }}>
+            {rule.priority}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ─── Upload Zone ───────────────────────────────────────────
 
 function UploadZone({ onUploaded }: { onUploaded: (doc: Document) => void }) {
@@ -535,15 +656,20 @@ function DocTypeBadge({ type }: { type: string }) {
 }
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, { bg: string; text: string; label: string }> = {
-    pending:    { bg: '#f1f5f9', text: '#64748b', label: 'Chờ xử lý' },
-    processing: { bg: '#fef3c7', text: '#d97706', label: 'Đang xử lý' },
-    completed:  { bg: '#dcfce7', text: '#16a34a', label: 'Hoàn thành' },
-    failed:     { bg: '#fef2f2', text: '#dc2626', label: 'Lỗi' },
+    pending:         { bg: '#f1f5f9', text: '#64748b', label: 'Chờ xử lý' },
+    processing:      { bg: '#fef3c7', text: '#d97706', label: 'Đang xử lý' },
+    waiting_review:  { bg: '#ede9fe', text: '#7c3aed', label: 'Chờ xét duyệt' },
+    approved:        { bg: '#dcfce7', text: '#16a34a', label: 'Đã duyệt' },
+    rejected:        { bg: '#fef2f2', text: '#dc2626', label: 'Từ chối' },
+    escalated:       { bg: '#fff7ed', text: '#ea580c', label: 'Chuyển cấp' },
+    completed:       { bg: '#dcfce7', text: '#16a34a', label: 'Hoàn thành' },
+    failed:          { bg: '#fef2f2', text: '#dc2626', label: 'Lỗi' },
   }
   const s = styles[status] || styles.pending
   return (
     <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6,
-      background: s.bg, color: s.text, fontWeight: 600 }}>{s.label}</span>
+      background: s.bg, color: s.text, fontWeight: 600,
+      animation: status === 'waiting_review' ? 'pulse 2s infinite' : undefined }}>{s.label}</span>
   )
 }
 
@@ -594,15 +720,42 @@ function DocumentDetail({ doc, onBack, onDocUpdated, graph }: {
   const [correctionSaved, setCorrectionSaved] = useState(false)
   const [editType, setEditType] = useState(doc.document_type)
   const [editSecurity, setEditSecurity] = useState(doc.security_level)
+  const [actionLoading, setActionLoading] = useState(false)
+  const [actionNote, setActionNote] = useState('')
 
   useEffect(() => {
-    if (doc.status !== 'completed') return
+    if (doc.status !== 'completed' && doc.status !== 'rejected') return
     setLoadingSimilar(true)
     apiFetch(`/docroute/documents/${doc.id}/similar`)
       .then(data => setSimilarCases(data.similar || []))
       .catch(() => {})
       .finally(() => setLoadingSimilar(false))
   }, [doc.id, doc.status])
+
+  const handleWorkflowAction = async (action: string, nodeId?: string) => {
+    setActionLoading(true)
+    try {
+      // Find the waiting node if not specified
+      if (!nodeId && doc.workflow_execution?.nodes) {
+        const waitingNode = doc.workflow_execution.nodes.find(n => n.status === 'waiting')
+        nodeId = waitingNode?.id
+      }
+      await apiFetch(`/docroute/documents/${doc.id}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, note: actionNote, node_id: nodeId }),
+      })
+      setActionNote('')
+      // Refresh doc after a short delay
+      setTimeout(async () => {
+        try { onDocUpdated(await apiFetch(`/docroute/documents/${doc.id}`)) } catch {}
+      }, 1000)
+    } catch (e: any) {
+      console.error('Action failed:', e)
+    } finally {
+      setActionLoading(false)
+    }
+  }
 
   const handleCorrection = async () => {
     if (editType === doc.document_type && editSecurity === doc.security_level) { setCorrecting(false); return }
@@ -636,8 +789,114 @@ function DocumentDetail({ doc, onBack, onDocUpdated, graph }: {
             <StatusBadge status={doc.workflow_execution.status === 'running' ? 'processing' : doc.workflow_execution.status} />
           )}
         </div>
-        <WorkflowFlowView execution={doc.workflow_execution} />
+        <WorkflowFlowView execution={doc.workflow_execution} onAction={handleWorkflowAction} />
       </div>
+
+      {/* Action Panel — shown when document is waiting for review */}
+      {doc.status === 'waiting_review' && (
+        <div style={{
+          background: 'linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%)',
+          border: '2px solid #8b5cf6',
+          borderRadius: 12, padding: 20, marginBottom: 16,
+          animation: 'pulse 3s infinite',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#8b5cf6',
+              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <IconAlertTriangle size={20} color="white" />
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#4c1d95' }}>
+                Chờ xét duyệt của cán bộ
+              </div>
+              <div style={{ fontSize: 12, color: '#6d28d9' }}>
+                {doc.workflow_execution?.nodes?.filter(n => n.status === 'waiting').map(n => n.label).join(', ')}
+              </div>
+            </div>
+          </div>
+
+          {/* Parallel reviews: show each waiting node */}
+          {(doc.workflow_execution?.nodes?.filter(n => n.status === 'waiting').length || 0) > 1 && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              {doc.workflow_execution?.nodes?.filter(n => n.status === 'waiting').map(node => (
+                <div key={node.id} style={{
+                  background: 'white', borderRadius: 8, padding: '10px 16px',
+                  border: '1px solid #c4b5fd', flex: '1 1 auto', minWidth: 150,
+                }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#4c1d95', marginBottom: 6 }}>{node.label}</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button onClick={() => handleWorkflowAction('approve', node.id)} disabled={actionLoading}
+                      style={{ flex: 1, padding: '6px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                        border: 'none', background: '#22c55e', color: 'white', cursor: 'pointer',
+                        opacity: actionLoading ? 0.5 : 1 }}>
+                      Duyệt
+                    </button>
+                    <button onClick={() => handleWorkflowAction('reject', node.id)} disabled={actionLoading}
+                      style={{ flex: 1, padding: '6px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                        border: 'none', background: '#ef4444', color: 'white', cursor: 'pointer',
+                        opacity: actionLoading ? 0.5 : 1 }}>
+                      Từ chối
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Single review: action buttons */}
+          {(doc.workflow_execution?.nodes?.filter(n => n.status === 'waiting').length || 0) <= 1 && (
+            <>
+              <textarea value={actionNote} onChange={e => setActionNote(e.target.value)}
+                placeholder="Ghi chú của cán bộ (tùy chọn)..."
+                style={{
+                  width: '100%', padding: '8px 12px', borderRadius: 8, fontSize: 12,
+                  border: '1px solid #c4b5fd', background: 'white', color: '#1e1b4b',
+                  resize: 'vertical', minHeight: 40, marginBottom: 12, boxSizing: 'border-box',
+                }} />
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button onClick={() => handleWorkflowAction('approve')} disabled={actionLoading}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, padding: '10px 24px', borderRadius: 8,
+                    fontSize: 14, fontWeight: 700, border: 'none', background: '#22c55e', color: 'white',
+                    cursor: 'pointer', opacity: actionLoading ? 0.5 : 1, boxShadow: '0 2px 8px #22c55e40',
+                  }}>
+                  <IconCheck size={18} /> Duyệt hồ sơ
+                </button>
+                <button onClick={() => handleWorkflowAction('reject')} disabled={actionLoading}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, padding: '10px 24px', borderRadius: 8,
+                    fontSize: 14, fontWeight: 700, border: 'none', background: '#ef4444', color: 'white',
+                    cursor: 'pointer', opacity: actionLoading ? 0.5 : 1, boxShadow: '0 2px 8px #ef444440',
+                  }}>
+                  <IconX size={18} /> Từ chối
+                </button>
+                <button onClick={() => handleWorkflowAction('escalate')} disabled={actionLoading}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderRadius: 8,
+                    fontSize: 13, fontWeight: 600, border: '2px solid #f59e0b', background: 'white',
+                    color: '#d97706', cursor: 'pointer', opacity: actionLoading ? 0.5 : 1,
+                  }}>
+                  <IconArrowRight size={16} /> Chuyển cấp
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* Action history */}
+          {doc.workflow_execution?.action_history && doc.workflow_execution.action_history.length > 0 && (
+            <div style={{ marginTop: 12, borderTop: '1px solid #c4b5fd', paddingTop: 10 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#6d28d9', marginBottom: 6 }}>Lịch sử xét duyệt:</div>
+              {doc.workflow_execution.action_history.map((a, i) => (
+                <div key={i} style={{ fontSize: 11, color: '#4c1d95', marginBottom: 2 }}>
+                  {a.action === 'approve' ? 'Duyệt' : a.action === 'reject' ? 'Từ chối' : 'Chuyển cấp'}
+                  {' — '}{a.node_id}{a.note ? ` — "${a.note}"` : ''}{' — '}
+                  {new Date(a.timestamp).toLocaleString('vi-VN')}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2-Column Layout */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
@@ -817,30 +1076,34 @@ function DocumentList({ documents, onSelect }: { documents: Document[]; onSelect
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {documents.map(doc => (
-        <div key={doc.id} onClick={() => onSelect(doc)} style={{
-          display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 10,
-          background: 'var(--bg-card)', border: '1px solid var(--border)',
-          cursor: 'pointer', transition: 'all 0.15s',
-        }}
-        onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.boxShadow = '0 2px 8px #0001' }}
-        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.boxShadow = 'none' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>{doc.file_name}</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {doc.document_type && <DocTypeBadge type={doc.document_type} />}
-              <SecurityBadge level={doc.security_level} />
+      {documents.map(doc => {
+        const isWaiting = doc.status === 'waiting_review'
+        return (
+          <div key={doc.id} onClick={() => onSelect(doc)} style={{
+            display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 10,
+            background: isWaiting ? '#faf5ff' : 'var(--bg-card)',
+            border: isWaiting ? '2px solid #8b5cf6' : '1px solid var(--border)',
+            cursor: 'pointer', transition: 'all 0.15s',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.borderColor = isWaiting ? '#7c3aed' : 'var(--primary)'; e.currentTarget.style.boxShadow = '0 2px 8px #0001' }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = isWaiting ? '#8b5cf6' : 'var(--border)'; e.currentTarget.style.boxShadow = 'none' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>{doc.file_name}</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {doc.document_type && <DocTypeBadge type={doc.document_type} />}
+                <SecurityBadge level={doc.security_level} />
+              </div>
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              {doc.assigned_department && <div style={{ fontSize: 11, color: 'var(--text)', marginBottom: 3 }}>{doc.assigned_department}</div>}
+              <StatusBadge status={doc.status} />
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--text-light)', flexShrink: 0, width: 70, textAlign: 'right' }}>
+              {new Date(doc.created_at).toLocaleDateString('vi-VN')}
             </div>
           </div>
-          <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            {doc.assigned_department && <div style={{ fontSize: 11, color: 'var(--text)', marginBottom: 3 }}>{doc.assigned_department}</div>}
-            <StatusBadge status={doc.status} />
-          </div>
-          <div style={{ fontSize: 10, color: 'var(--text-light)', flexShrink: 0, width: 70, textAlign: 'right' }}>
-            {new Date(doc.created_at).toLocaleDateString('vi-VN')}
-          </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -855,8 +1118,14 @@ export default function DocRoutePage() {
   const [activeTab, setActiveTab] = useState<TabId>('documents')
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [graph, setGraph] = useState<MemorixGraph | null>(null)
+  const [routingRules, setRoutingRules] = useState<RoutingRule[]>([])
+  const [rulesLoading, setRulesLoading] = useState(false)
+  const [reprocessing, setReprocessing] = useState(false)
+  const [reprocessResult, setReprocessResult] = useState<{ message: string; count: number } | null>(null)
 
   const hasProcessing = documents.some(d => d.status === 'pending' || d.status === 'processing')
+  const stuckCount = documents.filter(d => d.status === 'processing').length
+  const pendingReviewCount = documents.filter(d => d.status === 'waiting_review').length
 
   const loadDocuments = useCallback(async () => {
     try {
@@ -874,8 +1143,25 @@ export default function DocRoutePage() {
   const loadGraph = useCallback(async () => {
     try { setGraph(await apiFetch('/docroute/memorix-graph')) } catch {}
   }, [])
+  const loadRules = useCallback(async () => {
+    setRulesLoading(true)
+    try {
+      const data = await apiFetch('/docroute/routing-rules')
+      setRoutingRules(data.rules || [])
+    } catch {}
+    finally { setRulesLoading(false) }
+  }, [])
+  const handleReprocessStuck = useCallback(async () => {
+    setReprocessing(true); setReprocessResult(null)
+    try {
+      const data = await apiFetch('/docroute/reprocess-stuck', { method: 'POST' })
+      setReprocessResult(data)
+      if (data.count > 0) setTimeout(() => { loadDocuments(); loadStats() }, 5000)
+    } catch (e: any) { setReprocessResult({ message: e.message || 'Failed', count: 0 }) }
+    finally { setReprocessing(false) }
+  }, [loadDocuments, loadStats])
 
-  useEffect(() => { loadDocuments(); loadStats(); loadGraph() }, [loadDocuments, loadStats, loadGraph])
+  useEffect(() => { loadDocuments(); loadStats(); loadGraph(); loadRules() }, [loadDocuments, loadStats, loadGraph, loadRules])
 
   useEffect(() => {
     if (!hasProcessing || selectedDoc) return
@@ -884,7 +1170,10 @@ export default function DocRoutePage() {
   }, [hasProcessing, selectedDoc, loadDocuments, loadStats])
 
   useEffect(() => {
-    if (!selectedDoc || selectedDoc.status === 'completed' || selectedDoc.status === 'failed') return
+    // Refresh the selected doc while it's in any active state (processing, waiting_review)
+    if (!selectedDoc) return
+    const finalStatuses = ['completed', 'failed', 'rejected']
+    if (finalStatuses.includes(selectedDoc.status)) return
     const interval = setInterval(async () => {
       try { setSelectedDoc(await apiFetch(`/docroute/documents/${selectedDoc.id}`)) } catch {}
     }, 2000)
@@ -897,10 +1186,11 @@ export default function DocRoutePage() {
     setTimeout(() => { loadStats(); loadGraph() }, 5000)
   }
 
-  const tabs: { id: TabId; label: string; icon: any }[] = [
+  const tabs: { id: TabId; label: string; icon: any; badge?: number }[] = [
     { id: 'documents', label: 'Tài liệu', icon: IconFileText },
-    { id: 'workflows', label: 'DuraDX Workflows', icon: IconTimeline },
+    { id: 'workflows', label: 'Workflows', icon: IconTimeline, badge: pendingReviewCount },
     { id: 'memorix', label: 'Memorix Graph', icon: IconTopologyRing },
+    { id: 'rules', label: 'Định tuyến', icon: IconRouter },
     { id: 'models', label: 'Data Models', icon: IconDatabase },
   ]
 
@@ -960,9 +1250,16 @@ export default function DocRoutePage() {
               color: activeTab === tab.id ? 'var(--primary)' : 'var(--text-light)',
               background: 'none', border: 'none', cursor: 'pointer',
               borderBottom: activeTab === tab.id ? '2px solid var(--primary)' : '2px solid transparent',
-              marginBottom: -2, transition: 'all 0.15s',
+              marginBottom: -2, transition: 'all 0.15s', position: 'relative',
             }}>
               <tab.icon size={16} /> {tab.label}
+              {tab.badge ? (
+                <span style={{
+                  background: '#8b5cf6', color: 'white', fontSize: 9, fontWeight: 700,
+                  padding: '1px 5px', borderRadius: 8, minWidth: 16, textAlign: 'center',
+                  animation: 'pulse 2s infinite',
+                }}>{tab.badge}</span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -973,9 +1270,29 @@ export default function DocRoutePage() {
             <div>
               <UploadZone onUploaded={handleUploaded} />
               <div style={{ marginTop: 16 }}>
-                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 10, color: 'var(--text)', margin: 0 }}>
-                  Tài liệu ({documents.length})
-                </h3>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', margin: 0 }}>
+                    Tài liệu ({documents.length})
+                  </h3>
+                  {stuckCount > 0 && (
+                    <button onClick={handleReprocessStuck} disabled={reprocessing}
+                      style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 6,
+                        fontSize: 11, fontWeight: 600, border: '1px solid #fecaca', cursor: reprocessing ? 'wait' : 'pointer',
+                        background: '#fef2f2', color: '#dc2626', opacity: reprocessing ? 0.6 : 1 }}>
+                      {reprocessing ? <IconRefresh size={13} style={{ animation: 'spin 1s linear infinite' }} />
+                        : <IconAlertTriangle size={13} />}
+                      {reprocessing ? 'Đang xử lý...' : `Xử lý lại ${stuckCount} tài liệu bị kẹt`}
+                    </button>
+                  )}
+                </div>
+                {reprocessResult && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 8,
+                    background: reprocessResult.count > 0 ? '#dcfce7' : '#fef3c7',
+                    color: reprocessResult.count > 0 ? '#16a34a' : '#d97706',
+                    fontSize: 12, marginBottom: 10 }}>
+                    <IconPlayerPlay size={14} /> {reprocessResult.message}
+                  </div>
+                )}
                 <div style={{ marginTop: 10 }}>
                   {loading ? (
                     <div style={{ textAlign: 'center', padding: 30, color: 'var(--text-light)' }}>Loading...</div>
@@ -996,21 +1313,57 @@ export default function DocRoutePage() {
         {activeTab === 'workflows' && (
           <div>
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, margin: 0 }}>DuraDX Workflow Engine</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, margin: 0 }}>Workflow Engine</h3>
               <p style={{ fontSize: 13, color: 'var(--text-light)', margin: 0 }}>
-                Mỗi tài liệu được xử lý qua một quy trình DuraDX phù hợp. 3 workflow templates đã được cấu hình.
+                Quy trình thực (không phải pipeline). Mỗi loại tài liệu có workflow riêng với nhánh điều kiện, duyệt song song, và cán bộ xét duyệt.
               </p>
             </div>
+
+            {/* Pending reviews section */}
+            {pendingReviewCount > 0 && (
+              <div style={{
+                background: 'linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%)',
+                border: '2px solid #8b5cf6', borderRadius: 12, padding: 16, marginBottom: 16,
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <IconAlertTriangle size={18} color="#7c3aed" />
+                  <span style={{ fontSize: 14, fontWeight: 700, color: '#4c1d95' }}>
+                    {pendingReviewCount} tài liệu chờ xét duyệt
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {documents.filter(d => d.status === 'waiting_review').map(doc => (
+                    <button key={doc.id} onClick={() => setSelectedDoc(doc)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px',
+                        borderRadius: 8, fontSize: 12, fontWeight: 600,
+                        border: '1px solid #c4b5fd', background: 'white', color: '#4c1d95',
+                        cursor: 'pointer',
+                      }}>
+                      <IconFileText size={14} /> {doc.file_name}
+                      {doc.document_type && <DocTypeBadge type={doc.document_type} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {documents.filter(d => d.workflow_execution?.nodes?.length).length > 0 ? (
-              documents.filter(d => d.workflow_execution?.nodes?.length).slice(0, 5).map(doc => (
-                <div key={doc.id} style={{ background: 'var(--bg-card)', border: '1px solid var(--border)',
-                  borderRadius: 10, padding: 16, marginBottom: 12 }}>
+              documents.filter(d => d.workflow_execution?.nodes?.length).slice(0, 8).map(doc => (
+                <div key={doc.id} onClick={() => setSelectedDoc(doc)}
+                  style={{ background: 'var(--bg-card)',
+                    border: doc.status === 'waiting_review' ? '2px solid #8b5cf6' : '1px solid var(--border)',
+                    borderRadius: 10, padding: 16, marginBottom: 12, cursor: 'pointer',
+                    transition: 'all 0.15s',
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 12px #0001' }}
+                  onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                     <IconTimeline size={16} color="var(--primary)" />
                     <span style={{ fontSize: 13, fontWeight: 600 }}>{doc.workflow_execution?.workflow_name}</span>
                     <span style={{ fontSize: 11, color: 'var(--text-light)' }}>— {doc.file_name}</span>
-                    <StatusBadge status={doc.workflow_execution?.status === 'running' ? 'processing' :
-                      doc.workflow_execution?.status || 'pending'} />
+                    <StatusBadge status={doc.status} />
+                    {doc.document_type && <DocTypeBadge type={doc.document_type} />}
                   </div>
                   <WorkflowFlowView execution={doc.workflow_execution} />
                 </div>
@@ -1018,7 +1371,7 @@ export default function DocRoutePage() {
             ) : (
               <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-light)' }}>
                 <IconTimeline size={48} style={{ opacity: 0.25 }} />
-                <p style={{ marginTop: 12, fontSize: 14 }}>Tải lên tài liệu để xem quy trình DuraDX thực thi</p>
+                <p style={{ marginTop: 12, fontSize: 14 }}>Tải lên tài liệu để xem quy trình thực thi</p>
               </div>
             )}
           </div>
@@ -1054,6 +1407,19 @@ export default function DocRoutePage() {
               )}
             </div>
             <MemorixGraphView graph={graph} />
+          </div>
+        )}
+
+        {/* Tab: Routing Rules */}
+        {activeTab === 'rules' && (
+          <div>
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, margin: 0 }}>Quy tắc Định tuyến</h3>
+              <p style={{ fontSize: 13, color: 'var(--text-light)', margin: 0 }}>
+                Ánh xạ loại tài liệu → phòng ban xử lý. AI sử dụng các quy tắc này kết hợp với Qwen để định tuyến tự động.
+              </p>
+            </div>
+            <RoutingRulesView rules={routingRules} loading={rulesLoading} />
           </div>
         )}
 
