@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -445,12 +446,27 @@ func (s *Store) CreateHumanTask(ctx context.Context, wsID, docID, nodeID, nodeLa
 	wsUUID, _ := uuid.Parse(wsID)
 	docUUID, _ := uuid.Parse(docID)
 
-	// Insert workflow_human_task (execution_id is nullable for docroute tasks)
-	_, err := s.pool.Exec(ctx, `
+	// Find the admin/owner user to assign the task to.
+	// The myTasks resolver matches assignee_id against the JWT sub (core.user.id).
+	wsSchemaName := fmt.Sprintf("workspace_%s", strings.ReplaceAll(wsID, "-", "")[:16])
+	var assigneeUserID uuid.UUID
+	err := s.pool.QueryRow(ctx, fmt.Sprintf(`
+		SELECT u.id FROM core.user u
+		JOIN %s.member m ON m.email = u.email
+		WHERE m.role IN ('owner','admin')
+		ORDER BY m.created_at ASC LIMIT 1
+	`, wsSchemaName)).Scan(&assigneeUserID)
+	if err != nil {
+		// Fallback: use workspace ID (won't match any user, but task still exists)
+		assigneeUserID = wsUUID
+	}
+
+	// Insert workflow_human_task
+	_, err = s.pool.Exec(ctx, `
 		INSERT INTO metadata.workflow_human_task
 			(id, workspace_id, node_id, task_type, title, description, assignee_id, record_id, object_name, status)
-		VALUES ($1, $2, $3, 'approval', $4, $5, $2, $6, 'document_processing', 'pending')
-	`, taskUUID, wsUUID, nodeID, title, description, docUUID)
+		VALUES ($1, $2, $3, 'approval', $4, $5, $6, $7, 'document_processing', 'pending')
+	`, taskUUID, wsUUID, nodeID, title, description, assigneeUserID, docUUID)
 	if err != nil {
 		return taskUUID.String(), fmt.Errorf("create workflow_human_task: %w", err)
 	}
@@ -460,9 +476,9 @@ func (s *Store) CreateHumanTask(ctx context.Context, wsID, docID, nodeID, nodeLa
 		INSERT INTO metadata.task_assignment
 			(workspace_id, assignee_id, source_type, source_id, title, description,
 			 record_id, object_name, module_name, priority, status)
-		VALUES ($1, $1, 'workflow_human_task', $2, $3, $4,
-			$5, 'document_processing', 'docroute', 'normal', 'pending')
-	`, wsUUID, taskUUID, title, description, docUUID)
+		VALUES ($1, $2, 'workflow_human_task', $3, $4, $5,
+			$6, 'document_processing', 'docroute', 'normal', 'pending')
+	`, wsUUID, assigneeUserID, taskUUID, title, description, docUUID)
 	if err != nil {
 		return taskUUID.String(), fmt.Errorf("create task_assignment: %w", err)
 	}
