@@ -555,6 +555,16 @@ func (h *Handler) handleAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Find the waiting node if not specified
+	if req.NodeID == "" && doc.WorkflowExec != nil {
+		for _, n := range doc.WorkflowExec.Nodes {
+			if n.Status == "waiting" {
+				req.NodeID = n.ID
+				break
+			}
+		}
+	}
+
 	// Record the action in workflow history
 	if doc.WorkflowExec != nil {
 		doc.WorkflowExec.ActionHistory = append(doc.WorkflowExec.ActionHistory, WorkflowAction{
@@ -563,6 +573,13 @@ func (h *Handler) handleAction(w http.ResponseWriter, r *http.Request) {
 			Note:      req.Note,
 			Timestamp: time.Now(),
 		})
+	}
+
+	// Complete the corresponding inbox task
+	if req.NodeID != "" {
+		if err := h.store.CompleteHumanTask(r.Context(), doc.WorkspaceID, doc.ID, req.NodeID, req.Action, req.Note); err != nil {
+			log.Printf("DocRoute: WARNING failed to complete inbox task for %s/%s: %v", doc.ID, req.NodeID, err)
+		}
 	}
 
 	// Resume the pipeline in background
