@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -310,14 +311,17 @@ func (svc *AIService) parseOpenAIStream(ctx context.Context, body io.Reader, eve
 		}
 	}
 
+	indices := make([]int, 0, len(toolCalls))
+	for idx := range toolCalls {
+		indices = append(indices, idx)
+	}
+	sort.Ints(indices)
+
 	var result []openaiToolCall
-	for i := 0; ; i++ {
-		tc, ok := toolCalls[i]
-		if !ok {
-			break
-		}
+	for _, idx := range indices {
+		tc := toolCalls[idx]
 		args := "{}"
-		if ab, ok := argBuilders[i]; ok && ab.Len() > 0 {
+		if ab, ok := argBuilders[idx]; ok && ab.Len() > 0 {
 			args = ab.String()
 		}
 		tc.Function.Arguments = args
