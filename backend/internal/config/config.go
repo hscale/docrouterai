@@ -117,7 +117,7 @@ func Load() (*Config, error) {
 		AI: AIConfig{
 			BaseURL: envOr("AI_BASE_URL", "https://aiproxies.win/v1"),
 			APIKey:  envOr("AI_API_KEY", "apwin_prod_7f3k9m2x8n4p1q6w"),
-			Model:   envOr("AI_MODEL", "gemini-2.5-pro"),
+			Model:   envOr("AI_MODEL", "qwen3.5-plus"),
 		},
 		Channels: ChannelsConfig{
 			GatewayURL: os.Getenv("CHANNELS_GATEWAY_URL"), // empty = channels disabled
