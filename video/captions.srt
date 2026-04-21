@@ -1,0 +1,184 @@
+1
+00:00:00,500 --> 00:00:04,500
+DocRoute AI — AI-Powered Document Intelligence
+for Vietnamese Government Agencies
+
+2
+00:00:05,000 --> 00:00:09,500
+Vietnamese government agencies process
+thousands of documents daily
+
+3
+00:00:09,500 --> 00:00:13,000
+Each goes through 6 manual steps
+taking 5 to 7 days
+
+4
+00:00:13,500 --> 00:00:19,000
+DocRoute AI automates the entire pipeline
+powered by Qwen — in minutes, not days
+
+5
+00:00:20,000 --> 00:00:24,500
+The solution: Upload any document — PDF,
+image, or text
+
+6
+00:00:24,500 --> 00:00:29,000
+Qwen AI performs OCR, classification,
+routing, and summarization automatically
+
+7
+00:00:30,000 --> 00:00:35,000
+Here's the command center — 35 documents
+processed, 97% average AI confidence
+
+8
+00:00:35,000 --> 00:00:39,500
+Document types and department workload
+visualized in real-time charts
+
+9
+00:00:40,000 --> 00:00:45,000
+An urgent citizen complaint was just uploaded
+and processed by the AI pipeline
+
+10
+00:00:45,000 --> 00:00:49,000
+Classified as "Khieu nai" (Citizen Complaint)
+with Confidential security level
+
+11
+00:00:50,000 --> 00:00:55,000
+The DuraDX workflow engine orchestrates
+the entire document lifecycle
+
+12
+00:00:55,000 --> 00:01:00,000
+Each node executes in sequence —
+OCR, Memorix search, AI classify, route
+
+13
+00:01:00,000 --> 00:01:05,000
+Confidence > 80%? Auto-route.
+Below threshold? Manual officer review.
+
+14
+00:01:05,000 --> 00:01:09,500
+Officers approve, reject, or escalate
+directly from the workflow interface
+
+15
+00:01:10,000 --> 00:01:15,000
+98% confidence — Qwen identified this as
+an urgent complaint with deadline extraction
+
+16
+00:01:15,000 --> 00:01:19,500
+Processing steps tracked: OCR, classification,
+security check, routing, summarization
+
+17
+00:01:20,000 --> 00:01:25,000
+The workflow engine supports 3 templates:
+citizen complaint, construction permit, default
+
+18
+00:01:25,000 --> 00:01:30,000
+Construction permits fork to 3 parallel reviews —
+Zoning, Fire Safety, Environmental
+
+19
+00:01:30,000 --> 00:01:34,000
+Then rejoin at a parallel gateway
+for final approval
+
+20
+00:01:35,000 --> 00:01:40,000
+Security is critical — 4 classification levels
+each with role-based access control
+
+21
+00:01:40,000 --> 00:01:44,000
+Unclassified, Confidential, Secret, Top Secret
+— color-coded badges throughout the UI
+
+22
+00:01:45,000 --> 00:01:50,000
+7 document types auto-route to the correct
+department based on configurable rules
+
+23
+00:01:50,000 --> 00:01:54,500
+Each rule defines: document type,
+target department, security level, priority
+
+24
+00:01:55,000 --> 00:02:00,000
+What makes DocRoute different?
+Memorix — our institutional memory system
+
+25
+00:02:00,000 --> 00:02:05,000
+When officers correct the AI's classification,
+Memorix stores the correction pattern
+
+26
+00:02:05,000 --> 00:02:09,500
+Next time a similar document arrives,
+AI confidence jumps from 65% to 82%
+
+27
+00:02:10,000 --> 00:02:15,000
+The Memorix knowledge graph connects
+documents, departments, corrections, and types
+
+28
+00:02:15,000 --> 00:02:20,000
+Semantic vector search finds similar past cases —
+institutional knowledge that never retires
+
+29
+00:02:20,000 --> 00:02:25,000
+4 BPMS data objects power the system:
+Government Document, Department, Correction, Rule
+
+30
+00:02:25,000 --> 00:02:30,000
+Each object auto-generates: table view,
+kanban board, filters, search, and detail pages
+
+31
+00:02:30,000 --> 00:02:35,000
+Officers receive tasks in their inbox —
+review, approve, or escalate pending documents
+
+32
+00:02:35,000 --> 00:02:39,000
+Human-in-the-loop ensures AI augments
+officers, never replaces them
+
+33
+00:02:40,000 --> 00:02:45,000
+Built with: Qwen 3.5-Plus for AI,
+Go backend, React frontend, PostgreSQL
+
+34
+00:02:45,000 --> 00:02:49,000
+Memorix (Rust) with LanceDB vectors,
+DuraDX workflow engine, ReactFlow visualization
+
+35
+00:02:50,000 --> 00:02:55,000
+DocRoute AI — automated ingestion,
+intelligent classification, auto-routing
+
+36
+00:02:55,000 --> 00:03:00,000
+AI summarization, cross-department collaboration,
+Memorix institutional memory
+
+37
+00:03:00,000 --> 00:03:05,000
+All powered by Qwen.
+docroute.isobpms.com — Thank you.

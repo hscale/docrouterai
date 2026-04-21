@@ -1,0 +1,75 @@
+1
+00:00:00,000 --> 00:00:10,416
+DocRoute AI — AI-Powered Document Intelligence
+Qwen AI Hackathon | Public Sector Track
+
+2
+00:00:10,416 --> 00:00:22,344
+3,000+ documents per month per province
+6 manual steps — 5 to 7 days processing time
+
+3
+00:00:22,344 --> 00:00:38,784
+Command center: 35 documents | 97% AI confidence
+Real-time charts — type distribution, department workload
+
+4
+00:00:38,784 --> 00:00:52,680
+Upload → OCR → Classify → Route → Summarize → Learn
+Qwen AI handles the full pipeline in under 60 seconds
+
+5
+00:00:52,680 --> 00:01:05,544
+Classified: Citizen Complaint | Confidential | 98%
+Auto-routed to Phong Tiep cong dan (Citizen Reception)
+
+6
+00:01:05,544 --> 00:01:22,320
+DuraDX workflow with branching logic
+Confidence > 80% auto-routes | Below → manual review
+
+7
+00:01:22,320 --> 00:01:34,392
+Full audit trail of every processing step
+OCR → Classify → Security Check → Route → Summarize
+
+8
+00:01:34,392 --> 00:01:48,720
+3 templates: complaint, construction permit, default
+Construction permits: 3 parallel reviews then rejoin
+
+9
+00:01:48,720 --> 00:02:01,584
+4 security levels with role-based access control
+Unclassified | Confidential | Secret | Top Secret
+
+10
+00:02:01,584 --> 00:02:09,432
+7 document types → correct department
+Configurable rules — no code changes needed
+
+11
+00:02:09,432 --> 00:02:25,488
+Memorix: institutional memory that learns
+Corrections stored → confidence jumps 65% to 82%
+
+12
+00:02:25,488 --> 00:02:38,280
+Knowledge graph with semantic vector search
+Institutional knowledge that never retires
+
+13
+00:02:38,280 --> 00:02:46,872
+Officer task inbox — human-in-the-loop
+AI augments officers, never replaces them
+
+14
+00:02:46,872 --> 00:02:59,256
+Qwen 3.5-Plus | Go | React | PostgreSQL | Rust
+Memorix + LanceDB | DuraDX | ReactFlow
+
+15
+00:02:59,256 --> 00:03:14,208
+From 5-7 days to minutes — powered by Qwen AI
+docroute.isobpms.com — Thank you
+

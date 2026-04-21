@@ -1,0 +1,74 @@
+1
+00:00:00,000 --> 00:00:10,416
+DocRoute AI — Xử lý tài liệu thông minh bằng AI
+Qwen AI Hackathon | Hạng mục Khu vực công
+
+2
+00:00:10,416 --> 00:00:22,344
+Hơn 3.000 văn bản mỗi tháng mỗi tỉnh
+6 bước thủ công — 5 đến 7 ngày xử lý
+
+3
+00:00:22,344 --> 00:00:38,784
+Trung tâm điều khiển: 35 văn bản | AI chính xác 97%
+Biểu đồ thời gian thực — phân bố loại, khối lượng phòng ban
+
+4
+00:00:38,784 --> 00:00:52,680
+Tải lên → OCR → Phân loại → Định tuyến → Tóm tắt → Học
+Qwen AI xử lý toàn bộ quy trình trong dưới 60 giây
+
+5
+00:00:52,680 --> 00:01:05,544
+Phân loại: Khiếu nại công dân | Mật | 98% chính xác
+Tự động chuyển đến Phòng Tiếp công dân
+
+6
+00:01:05,544 --> 00:01:22,320
+DuraDX workflow với logic phân nhánh
+Tin cậy > 80% tự động | Dưới ngưỡng → cán bộ xét duyệt
+
+7
+00:01:22,320 --> 00:01:34,392
+Theo dõi đầy đủ mọi bước xử lý
+OCR → Phân loại → Kiểm tra bảo mật → Định tuyến → Tóm tắt
+
+8
+00:01:34,392 --> 00:01:48,720
+3 mẫu quy trình: khiếu nại, xây dựng, mặc định
+Giấy phép xây dựng: 3 xét duyệt song song rồi hợp nhất
+
+9
+00:01:48,720 --> 00:02:01,584
+4 mức bảo mật với phân quyền theo vai trò
+Công khai | Mật | Tối mật | Tuyệt mật
+
+10
+00:02:01,584 --> 00:02:09,432
+7 loại văn bản → đúng phòng ban
+Quy tắc cấu hình — không cần sửa code
+
+11
+00:02:09,432 --> 00:02:25,488
+Memorix: trí nhớ tổ chức biết học hỏi
+Sửa đổi được lưu → độ chính xác tăng 65% lên 82%
+
+12
+00:02:25,488 --> 00:02:38,280
+Đồ thị tri thức với tìm kiếm vector ngữ nghĩa
+Tri thức tổ chức không bao giờ mất đi
+
+13
+00:02:38,280 --> 00:02:46,872
+Hộp thư nhiệm vụ cán bộ — con người trong vòng lặp
+AI hỗ trợ cán bộ, không thay thế
+
+14
+00:02:46,872 --> 00:02:59,256
+Qwen 3.5-Plus | Go | React | PostgreSQL | Rust
+Memorix + LanceDB | DuraDX | ReactFlow
+
+15
+00:02:59,256 --> 00:03:14,208
+Từ 5-7 ngày xuống vài phút — vận hành bởi Qwen AI
+docroute.isobpms.com — Cảm ơn quý vị
